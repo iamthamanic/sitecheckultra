@@ -11,7 +11,7 @@ import { spawn, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, sep } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import https from 'node:https';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,6 +21,7 @@ const require = createRequire(import.meta.url);
 // Konfiguration
 const PACKAGE_NAME = 'sitecheckultra';
 const DEFAULT_PORT = 3456;
+const PACKAGE_ROOT = join(__dirname, '..');
 
 // Farben für Console-Output
 const colors = {
@@ -41,6 +42,49 @@ function currentVersion() {
   } catch {
     return '?';
   }
+}
+
+/**
+ * True wenn die globale Installation ein Symlink auf diesen Ordner ist (npm link),
+ * oder wenn wir direkt aus einem Git-Checkout außerhalb von node_modules starten.
+ * import.meta.url ist bereits realpath — daher globalen node_modules-Eintrag prüfen.
+ */
+function isLinkedInstall() {
+  try {
+    const globalPkg = join(
+      execSync('npm prefix -g', { encoding: 'utf8' }).trim(),
+      'lib',
+      'node_modules',
+      PACKAGE_NAME
+    );
+    if (existsSync(globalPkg) && lstatSync(globalPkg).isSymbolicLink()) {
+      return true;
+    }
+  } catch {
+    // npm prefix kann fehlschlagen – Fallback unten
+  }
+  try {
+    // Direkt aus Repo starten (node bin/…), nicht aus …/node_modules/sitecheckultra/…
+    const norm = PACKAGE_ROOT.replace(/\\/g, '/');
+    return !norm.includes(`/node_modules/${PACKAGE_NAME}`);
+  } catch {
+    return false;
+  }
+}
+
+/** SemVer a > b (nur Ziffern-Teile; Pre-Release ignoriert). */
+function isNewerVersion(a, b) {
+  const parse = (v) => String(v || '0').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const aa = parse(a);
+  const bb = parse(b);
+  const len = Math.max(aa.length, bb.length);
+  for (let i = 0; i < len; i++) {
+    const x = aa[i] || 0;
+    const y = bb[i] || 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
 }
 
 function log(message, color = colors.reset) {
@@ -106,27 +150,36 @@ function checkForUpdates() {
           const latest = JSON.parse(data);
           const current = currentVersion();
 
-          if (latest.version && latest.version !== current) {
+          // Nur echte Upgrades (SemVer), nie Downgrade wenn lokal neuer (z.B. 2.1.0 > npm 2.0.3).
+          // npm link / Dev-Checkout: nie auto `npm install -g` — sonst wird die Link-Kette zerstört.
+          if (latest.version && isNewerVersion(latest.version, current)) {
             const updateCmd = 'npm install -g sitecheckultra@latest';
+            const linked = isLinkedInstall();
             log('');
             log('╔════════════════════════════════════════════════════════╗', colors.yellow);
             log('║  🎉 Neue Version verfügbar!                            ║', colors.yellow);
             log(`║  Aktuell: ${current.padEnd(10)} → Neu: ${latest.version.padEnd(10)}              ║`, colors.yellow);
             log('║                                                        ║', colors.yellow);
-            log(`║  Update mit: ${updateCmd.padEnd(41)}║`, colors.bright + colors.yellow);
+            if (linked) {
+              log('║  Dev-Link aktiv – Auto-Update übersprungen.            ║', colors.yellow);
+              log('║  Update: git pull  oder  npm install -g github:…       ║', colors.bright + colors.yellow);
+            } else {
+              log(`║  Update mit: ${updateCmd.padEnd(41)}║`, colors.bright + colors.yellow);
+            }
             log('╚════════════════════════════════════════════════════════╝', colors.yellow);
             log('');
 
             // Auto-Update bei JEDEM Start (npx ODER globale Installation),
-            // außer SCU_NO_UPDATE=1. Grund: `npm exec scu` kann den CLI-Eintrag
-            // der GLOBALEN Installation auflösen — eine reine _npx-Pfaderkennung
-            // greift dann nicht und der Nutzer läuft dauerhaft auf der alten
-            // Version. Nach erfolgreichem Update startet dieser Prozess die
-            // neue globale Binärversion als Kindprozess und beendet sich selbst,
-            // OHNE selbst noch einen Server zu starten (sonst laufen zwei Server
-            // unterschiedlicher Versionen auf verschiedenen Ports).
-            if (process.env.SCU_NO_UPDATE === '1') {
-              log('ℹ Update-Prüfung übersprungen (SCU_NO_UPDATE=1).', colors.dim);
+            // außer SCU_NO_UPDATE=1 oder npm-link/Dev. Nach erfolgreichem Update
+            // startet dieser Prozess die neue globale Binärversion als Kind
+            // und beendet sich selbst (sonst zwei Server auf verschiedenen Ports).
+            if (linked || process.env.SCU_NO_UPDATE === '1') {
+              log(
+                linked
+                  ? 'ℹ Dev-Link: Registry-Update übersprungen (läuft lokal).'
+                  : 'ℹ Update-Prüfung übersprungen (SCU_NO_UPDATE=1).',
+                colors.dim
+              );
             } else {
               log(`ℹ Neue Version gefunden – update automatisch auf ${latest.version}…`, colors.cyan);
               try {
