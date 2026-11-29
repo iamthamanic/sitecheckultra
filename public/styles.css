@@ -2661,6 +2661,28 @@ select:focus-visible {
   background: #000000;
 }
 
+/* Quiet package version next to brand logo (from /api/version → package.json) */
+.brand-version {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-light);
+  font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  opacity: 0.85;
+}
+
+.brand-version[hidden] {
+  display: none;
+}
+
 .hero-title { display: block; }
 
 .hero-brand-img {
@@ -2674,6 +2696,7 @@ select:focus-visible {
 @media (max-width: 640px) {
   .brand-logo-img { width: 194px; height: 40px; }
   .hero-brand-img { width: min(340px, 100%); }
+  .brand-version { font-size: 10px; }
 }
 
 .brand-mark {

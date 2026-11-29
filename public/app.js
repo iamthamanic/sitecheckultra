@@ -1445,12 +1445,82 @@ const PAGE_FILTERS = [
 ];
 
 /* ==================== INITIALIZATION ==================== */
+/** Formats npm ISO publish time for German tooltip (e.g. „15. März 2025“). */
+function formatPublishedDe(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * German hover text for #brandVersion from /api/version payload.
+ * Offline / unpublished / unknown statuses stay informative without breaking the badge.
+ */
+function buildVersionTooltip(info) {
+  const version = info?.version ? String(info.version) : null;
+  if (!version) return 'Installierte Version';
+
+  const lines = [`Version ${version}`];
+  const onNpm = info?.onNpm;
+  const published = formatPublishedDe(info?.publishedAt);
+
+  if (onNpm === false) {
+    lines.push('Lokale Entwicklungsversion (noch nicht auf npm)');
+  } else if (published) {
+    lines.push(`Veröffentlicht: ${published}`);
+  } else {
+    lines.push('Veröffentlichungsdatum unbekannt');
+  }
+
+  if (onNpm === false) {
+    if (info?.latest) lines.push(`npm-aktuell: ${info.latest}`);
+  } else if (info?.isLatest === true) {
+    lines.push('Aktuellste Version');
+  } else if (info?.isLatest === false && info?.latest) {
+    lines.push(`Neuere Version verfügbar: ${info.latest}`);
+  } else {
+    lines.push('Aktualitätsstatus unbekannt');
+  }
+
+  return lines.join('\n');
+}
+
+/** Sets topbar version label from package.json via /api/version (single source of truth). */
+function setBrandVersion(infoOrVersion) {
+  const el = $('brandVersion');
+  const info = typeof infoOrVersion === 'string'
+    ? { version: infoOrVersion }
+    : (infoOrVersion || {});
+  const version = info.version;
+  if (!el || !version) return;
+  el.textContent = String(version);
+  el.hidden = false;
+  el.title = buildVersionTooltip(info);
+  el.setAttribute('aria-label', `Version ${version}`);
+  window.__SCU_VERSION__ = String(version);
+}
+
+async function loadAppVersion() {
+  try {
+    const v = await api('/api/version');
+    setBrandVersion(v);
+    return v;
+  } catch {
+    return null;
+  }
+}
+
 async function init() {
   loadVisibleColumns();
   loadColumnWidths();
   bindEvents();
   renderColumnPicker();
-  await Promise.all([loadSettings(), refreshCrawlsList()]);
+  await Promise.all([loadSettings(), refreshCrawlsList(), loadAppVersion()]);
   renderHeaderState();
 
   // Auto-Reload bei Server-Update: prüfe alle 60s, ob der Server neu gestartet
@@ -1460,6 +1530,7 @@ async function init() {
   const checkServerVersion = async () => {
     try {
       const v = await api('/api/version');
+      if (v?.version) setBrandVersion(v);
       const info = `${v.version}|${v.startedAt}`;
       if (lastVersionInfo === null) lastVersionInfo = info;
       else if (info !== lastVersionInfo) {

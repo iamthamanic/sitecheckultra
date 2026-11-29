@@ -1,4 +1,5 @@
 import express from 'express';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crawlManager } from './lib/crawler.js';
@@ -90,14 +91,167 @@ app.get('/api/health', (_req, res) => {
 
 // Version-Endpunkt für Client-Auto-Reload: Tab merkt bei Server-Update,
 // dass eine neue Version läuft, und lädt sich selbst neu (kein Cmd+R mehr nötig).
+// Zusätzlich: npm-Registry-Metadaten (Publish-Datum, latest) für den Topbar-Tooltip.
 import { readFileSync } from 'node:fs';
+const PACKAGE_NAME = 'sitecheckultra';
 const PKG_VERSION = (() => {
   try { return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; }
   catch { return '0.0.0'; }
 })();
 const SERVER_STARTED_AT = new Date().toISOString();
-app.get('/api/version', (_req, res) => {
-  res.json({ version: PKG_VERSION, startedAt: SERVER_STARTED_AT });
+const NPM_CACHE_TTL_MS = 60 * 60 * 1000; // 1h – Hover/Polling soll npm nicht hämmern
+/** @type {{ fetchedAt: number, payload: object } | null} */
+let npmVersionCache = null;
+
+/** SemVer a > b (nur Ziffern-Teile; Pre-Release ignoriert). */
+function isNewerVersion(a, b) {
+  const parse = (v) => String(v || '0').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+  const aa = parse(a);
+  const bb = parse(b);
+  const len = Math.max(aa.length, bb.length);
+  for (let i = 0; i < len; i++) {
+    const x = aa[i] || 0;
+    const y = bb[i] || 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
+}
+
+/**
+ * Lädt Package-Metadaten von registry.npmjs.org (dist-tags + time[]).
+ * Response: { dist-tags, time, versions? } oder { notFound: true }.
+ */
+function fetchNpmPackageMeta() {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      {
+        hostname: 'registry.npmjs.org',
+        path: `/${PACKAGE_NAME}`,
+        headers: { Accept: 'application/json', 'User-Agent': `${PACKAGE_NAME}/${PKG_VERSION}` },
+        timeout: 5000,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk; });
+        res.on('end', () => {
+          if (res.statusCode === 404) {
+            resolve({ notFound: true });
+            return;
+          }
+          if (res.statusCode && (res.statusCode < 200 || res.statusCode >= 300)) {
+            reject(new Error(`npm registry HTTP ${res.statusCode}`));
+            return;
+          }
+          try {
+            resolve(JSON.parse(data));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('npm registry timeout'));
+    });
+  });
+}
+
+/**
+ * Cached npm-Vergleich für die laufende PKG_VERSION.
+ * Bei Offline/Fehler: Felder null, npmReachable false — UI bleibt nutzbar.
+ */
+async function getCachedNpmVersionInfo() {
+  const now = Date.now();
+  if (npmVersionCache && now - npmVersionCache.fetchedAt < NPM_CACHE_TTL_MS) {
+    return npmVersionCache.payload;
+  }
+
+  const unavailable = {
+    latest: null,
+    isLatest: null,
+    publishedAt: null,
+    latestPublishedAt: null,
+    onNpm: null,
+    npmReachable: false,
+  };
+
+  try {
+    const meta = await fetchNpmPackageMeta();
+    if (meta?.notFound) {
+      const payload = {
+        latest: null,
+        isLatest: null,
+        publishedAt: null,
+        latestPublishedAt: null,
+        onNpm: false,
+        npmReachable: true,
+      };
+      npmVersionCache = { fetchedAt: now, payload };
+      return payload;
+    }
+
+    const time = meta?.time && typeof meta.time === 'object' ? meta.time : {};
+    const latest = meta?.['dist-tags']?.latest || null;
+    const publishedAt = time[PKG_VERSION] || null;
+    const latestPublishedAt = latest && time[latest] ? time[latest] : null;
+    const onNpm = Boolean(publishedAt);
+
+    let isLatest = null;
+    if (latest) {
+      // Gleich oder lokal neuer als npm → als aktuellste behandeln
+      isLatest = !isNewerVersion(latest, PKG_VERSION);
+    }
+
+    const payload = {
+      latest,
+      isLatest,
+      publishedAt,
+      latestPublishedAt,
+      onNpm,
+      npmReachable: true,
+    };
+    npmVersionCache = { fetchedAt: now, payload };
+    return payload;
+  } catch (err) {
+    console.warn('[version] npm registry lookup failed:', err?.message || err);
+    // Kurzer Negativ-Cache (5 min), damit fehlgeschlagene Lookups nicht bei jedem Poll erneut feuern
+    npmVersionCache = { fetchedAt: now - (NPM_CACHE_TTL_MS - 5 * 60 * 1000), payload: unavailable };
+    return unavailable;
+  }
+}
+
+// Warm cache im Hintergrund (Tooltip beim ersten Hover möglichst fertig)
+getCachedNpmVersionInfo().catch(() => {});
+
+app.get('/api/version', async (_req, res) => {
+  try {
+    const npm = await getCachedNpmVersionInfo();
+    res.json({
+      version: PKG_VERSION,
+      startedAt: SERVER_STARTED_AT,
+      latest: npm.latest,
+      isLatest: npm.isLatest,
+      publishedAt: npm.publishedAt,
+      latestPublishedAt: npm.latestPublishedAt,
+      onNpm: npm.onNpm,
+      npmReachable: npm.npmReachable,
+    });
+  } catch (err) {
+    console.error('[version] endpoint error:', err?.message || err);
+    res.json({
+      version: PKG_VERSION,
+      startedAt: SERVER_STARTED_AT,
+      latest: null,
+      isLatest: null,
+      publishedAt: null,
+      latestPublishedAt: null,
+      onNpm: null,
+      npmReachable: false,
+    });
+  }
 });
 
 // Settings (custom tracking rules)
