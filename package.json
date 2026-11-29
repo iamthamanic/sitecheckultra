@@ -1,0 +1,54 @@
+{
+  "name": "sitecheckultra",
+  "version": "2.1.0",
+  "description": "Site Check Ultra – Website Audit Tool (SEO, AEO, Speed, Mobile, WCAG 2.2, H-Baum, Redirects, Schema, Tracking, Link-Check)",
+  "type": "module",
+  "main": "server.js",
+  "bin": {
+    "sitecheckultra": "./bin/sitecheckultra.js",
+    "scu": "./bin/sitecheckultra.js"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "seo",
+    "audit",
+    "website",
+    "crawler",
+    "wcag",
+    "speed",
+    "mobile",
+    "aeo",
+    "sitecheck",
+    "site-check-ultra"
+  ],
+  "author": "Site Check Ultra",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iamthamanic/sitecheckultra.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iamthamanic/sitecheckultra/issues"
+  },
+  "homepage": "https://github.com/iamthamanic/sitecheckultra#readme",
+  "files": [
+    "bin/",
+    "lib/",
+    "public/",
+    "server.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "playwright-core": "^1.50.1",
+    "undici": "^7.2.0"
+  }
+}

@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Site Check Ultra – Website, Speed, Mobile & WCAG 2.2 Audit</title>
+  <link rel="icon" type="image/png" href="/brand/site-check-ultra.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css?v=dark-tech-8" />
+</head>
+<body>
+  <div id="app">
+    <!-- Compact Single-Row Premium App Bar -->
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button type="button" class="brand-logo-btn" id="btnBrandHome" title="Startseite (URL eingeben &amp; gespeicherte Crawls)" aria-label="Site Check Ultra Startseite">
+          <img class="brand-logo-img" src="/brand/site-check-ultra.png" width="252" height="52" alt="Site Check Ultra Logo" />
+        </button>
+      </div>
+
+      <form id="topCrawlForm" class="topbar-url-form">
+        <span class="url-globe" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </span>
+        <input type="text" id="topUrlInput" placeholder="Website-URL eingeben (z. B. https://deine-seite.de)…" autocomplete="off" required />
+        <button type="button" class="topbar-opt-btn" id="btnCrawlOptions" title="Crawl-Optionen (Rendering, Max. Seiten, Geschwindigkeit, Passwortschutz)">Optionen</button>
+        <button type="submit" class="btn btn-primary btn-xs">Prüfen</button>
+      </form>
+
+      <div class="topbar-right">
+        <div class="crawl-switcher">
+          <select id="crawlSelect" title="Gespeicherte Crawls wechseln">
+            <option value="">Crawls…</option>
+          </select>
+        </div>
+        <button class="topbar-icon-btn" id="btnRecrawl" disabled title="Aktuelle Website erneut crawlen">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <button class="topbar-icon-btn" id="btnSettings" title="Tracker-Erkennung &amp; Script-Regeln">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Crawl Progress Banner -->
+    <section class="progress-banner hidden" id="progressBanner">
+      <div class="progress-info">
+        <strong id="progressPhase">Crawle…</strong>
+        <span class="progress-meta" id="progressMeta"></span>
+        <span class="progress-url" id="progressCurrentUrl"></span>
+      </div>
+      <div class="progress-actions">
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBarFill"></div></div>
+        <button class="btn btn-danger btn-xs" id="btnStopCrawl">Stoppen</button>
+      </div>
+    </section>
+
+    <!-- Clean Crawl Sub-Navigation (ONLY visible when a crawl is open) -->
+    <div class="crawl-subnav hidden" id="crawlSubnav">
+      <div class="subnav-row">
+        <nav class="main-tabs" id="mainTabs">
+          <button class="tab-btn active" data-tab="pages">
+            Alle Seiten <span class="tab-badge" id="tabCountPages">0</span>
+          </button>
+          <button class="tab-btn" data-tab="audit">
+            Audit Report <span class="tab-badge" id="tabCountAudit">–</span>
+          </button>
+          <button class="tab-btn" data-tab="headings">
+            H-Baum <span class="tab-badge" id="tabCountHeadings">0</span>
+          </button>
+          <button class="tab-btn" data-tab="links">
+            Link Check <span class="tab-badge" id="tabCountLinks">0</span>
+          </button>
+          <button class="tab-btn" data-tab="redirects">
+            Redirects <span class="tab-badge" id="tabCountRedirects">0</span>
+          </button>
+          <button class="tab-btn" data-tab="scripts">
+            Scripts <span class="tab-badge" id="tabCountScripts">0/0</span>
+          </button>
+        </nav>
+
+        <div class="subnav-actions">
+          <span class="link-status-label" id="linkStatusLabel">Bereit.</span>
+          <button class="btn btn-outline btn-xs" id="btnCheckLinks" disabled title="Interne &amp; externe Links auf 404 prüfen">Links prüfen</button>
+          <button class="btn btn-outline btn-xs" id="btnExportCsv" disabled title="Aktuelle Ansicht als CSV exportieren (bei Seiten: nur sichtbare Spalten)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            CSV
+          </button>
+          <button class="btn btn-excel btn-xs" id="btnExportXlsx" disabled title="Excel (.xlsx) – bei Seiten-Tab: sichtbare Spalten steuern das Blatt „Alle Seiten“ / Einzel-H">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="17"/><line x1="16" y1="13" x2="8" y2="17"/></svg>
+            Excel (.xlsx)
+          </button>
+          <button class="btn btn-primary btn-xs" id="btnDownloadReport" disabled title="Formatierter SEO/AEO/Hygiene Audit-Report zum Öffnen &amp; Drucken als PDF">
+            Report
+          </button>
+        </div>
+      </div>
+
+      <!-- Single-Line Compact Filter & Controls Strip (NEVER wraps vertically!) -->
+      <div class="filter-strip hidden" id="pagesFilterBar">
+        <div class="search-wrap">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="searchInput" placeholder="Überall suchen… (⌘K)" autocomplete="off" />
+          <button class="search-clear hidden" id="searchClear" title="Suche leeren">×</button>
+        </div>
+
+        <div class="filter-pills-scroll">
+          <div class="filter-pills" id="filterPills"></div>
+        </div>
+
+        <div class="table-controls-right">
+          <button type="button" class="btn btn-danger-soft btn-xs hidden" id="btnClearColumnFilters" title="Alle aktiven Spaltenfilter leeren">
+            Filter (<span id="activeColFiltersCount">0</span>) ×
+          </button>
+          <button type="button" class="btn btn-outline btn-xs" id="btnExpandAllTableHeadings" title="Alle H-Listen direkt in der Tabelle vollständig ausklappen">
+            H-Listen
+          </button>
+
+          <div class="column-picker-wrap">
+            <button type="button" class="btn btn-dark btn-xs" id="btnColumnPicker">
+              ⊞ Spalten <span class="col-count-badge" id="columnCountBadge">0/0</span>
+            </button>
+            <div class="column-picker-popover hidden" id="columnPickerPopover">
+              <div class="popover-header">
+                <strong>Tabellenspalten auswählen</strong>
+                <button type="button" class="btn-close" id="btnCloseColumnPicker">×</button>
+              </div>
+              <div class="popover-presets">
+                <button type="button" class="preset-btn" data-col-preset="default">Standard + H-Struktur</button>
+                <button type="button" class="preset-btn" data-col-preset="audit">Audit &amp; Scores</button>
+                <button type="button" class="preset-btn" data-col-preset="headings">Nur H-Tags</button>
+                <button type="button" class="preset-btn" data-col-preset="headings_slots">Alle Einzel-H (1. H1, 1. H2…)</button>
+                <button type="button" class="preset-btn" data-col-preset="compact">Relaunch Kompakt</button>
+                <button type="button" class="preset-btn" data-col-preset="all">Alle an</button>
+                <button type="button" class="preset-btn" id="btnResetColWidths" title="Alle Spaltenbreiten auf Standard zurücksetzen">Breiten reset</button>
+              </div>
+              <div class="popover-groups" id="columnPickerGroups"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Premium Welcome / Start Screen -->
+      <section class="welcome-panel" id="welcomePanel">
+        <div class="welcome-inner">
+          <div class="welcome-hero">
+            <h1 class="hero-title">
+              <img class="hero-brand-img" src="/brand/site-check-ultra.png" width="500" height="100" alt="Site Check Ultra Logo" />
+            </h1>
+          </div>
+
+          <div class="welcome-card">
+            <form id="quickCrawlForm" class="quick-form">
+              <div class="quick-url-row">
+                <div class="quick-url-input-wrap">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  <input type="text" id="quickUrlInput" placeholder="https://deine-website.de" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-hero">
+                  Seite scannen
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </button>
+              </div>
+
+              <div class="quick-options-grid">
+                <label class="field">
+                  <span>Crawl-Modus</span>
+                  <select id="quickMode">
+                    <option value="site" selected>Ganze Website (alle URLs)</option>
+                    <option value="single">Nur diese eine URL</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Rendering</span>
+                  <select id="quickRenderMode">
+                    <option value="auto" selected>Auto (Schnell + JS-Fallback)</option>
+                    <option value="fast">Schnell (nur HTML)</option>
+                    <option value="js">Browser-Rendering (Chrome)</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Max. Seiten</span>
+                  <select id="quickMaxPages">
+                    <option value="0" selected>Alle (ohne Limit)</option>
+                    <option value="100">100 Seiten</option>
+                    <option value="500">500 Seiten</option>
+                    <option value="1000">1.000 Seiten</option>
+                    <option value="2500">2.500 Seiten</option>
+                    <option value="5000">5.000 Seiten</option>
+                    <option value="custom">Eigene Anzahl…</option>
+                  </select>
+                  <input type="number" id="quickMaxPagesCustom" class="hidden" value="1000" min="1" placeholder="Anzahl Seiten" style="margin-top:4px" />
+                </label>
+
+                <label class="field">
+                  <span>Geschwindigkeit</span>
+                  <select id="quickConcurrency">
+                    <option value="auto" selected>Auto (Automatisch max. Speed)</option>
+                    <option value="48">Turbo (48× parallel)</option>
+                    <option value="80">Ultra (80× parallel)</option>
+                    <option value="120">Maximum (120× parallel)</option>
+                    <option value="16">Schonend (16× parallel)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="quick-footer-row">
+                <div class="quick-toggles">
+                  <label class="check-label"><input type="checkbox" id="quickUseSitemap" checked /> Sitemap auslesen</label>
+                  <label class="check-label"><input type="checkbox" id="quickFollowLinks" checked /> Internen Links folgen</label>
+                </div>
+
+                <details class="auth-details-inline">
+                  <summary>Staging / Passwortschutz (Basic Auth)</summary>
+                  <div class="auth-grid">
+                    <label class="field">
+                      <span>Benutzername</span>
+                      <input type="text" id="quickAuthUser" autocomplete="off" placeholder="staging" />
+                    </label>
+                    <label class="field">
+                      <span>Passwort</span>
+                      <input type="password" id="quickAuthPass" autocomplete="off" placeholder="••••••••" />
+                    </label>
+                  </div>
+                </details>
+              </div>
+            </form>
+          </div>
+
+          <div class="recent-crawls-box hidden" id="recentCrawlsBox">
+            <div class="recent-header">
+              <h3>Gespeicherte Crawls</h3>
+              <span class="muted small">Klicke zum Öffnen in der Tabelle</span>
+            </div>
+            <div id="recentCrawlsList" class="recent-crawls-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: ALLE SEITEN (Full-Height Unified Configurable Table) -->
+      <section class="tab-view tab-view-table hidden" id="viewPages">
+        <div class="table-viewport">
+          <table class="data-table resizable-table" id="pagesTable">
+            <colgroup id="pagesTableColGroup"></colgroup>
+            <thead id="pagesTableHead"></thead>
+            <tbody id="pagesTableBody"></tbody>
+          </table>
+          <div class="empty-table hidden" id="emptyPagesState">Keine Seiten passen zu den aktuellen Filtern.</div>
+        </div>
+
+        <footer class="pagination-bar" id="paginationBar">
+          <div class="pagination-left">
+            <span id="paginationInfo" class="tabular">0 von 0 Seiten</span>
+            <select id="pageSizeSelect" title="Einträge pro Seite">
+              <option value="25">25 / Seite</option>
+              <option value="50" selected>50 / Seite</option>
+              <option value="100">100 / Seite</option>
+              <option value="250">250 / Seite</option>
+              <option value="500">500 / Seite</option>
+            </select>
+          </div>
+          <div class="pagination-right">
+            <button class="btn btn-outline btn-xs" id="btnPrevPage">&lt; Zurück</button>
+            <span id="paginationPageLabel" class="tabular">Seite 1 / 1</span>
+            <button class="btn btn-outline btn-xs" id="btnNextPage">Weiter &gt;</button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- TAB 1B: AUDIT REPORT (SEO / AEO / HYGIENE / TECHNIK) -->
+      <section class="tab-view hidden" id="viewAudit">
+        <div class="audit-layout">
+          <div class="audit-top-bar card">
+            <div class="card-header-row">
+              <div>
+                <h2>Automatische Website-Auswertung (SEO · AEO / KI · Hygiene · Speed · Mobile · WCAG 2.2)</h2>
+                <p class="muted" id="auditSubtitle">Jede Seite wird automatisch mit 0–100 Punkten und konkreten Begründungen bewertet.</p>
+              </div>
+              <div class="toolbar-actions">
+                <button class="btn btn-primary btn-xs" id="btnOpenHtmlReport">HTML / PDF Report öffnen</button>
+                <button class="btn btn-outline btn-xs" id="btnDownloadHtmlReport">HTML herunterladen</button>
+                <button class="btn btn-excel btn-xs" id="btnExportAuditXlsx">Audit Excel (.xlsx)</button>
+                <button class="btn btn-outline btn-xs" id="btnExportAuditCsv">Audit CSV</button>
+              </div>
+            </div>
+
+            <div class="audit-hero-grid" id="auditHeroGrid"></div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <div class="card-header-row" style="margin-bottom: 10px;">
+              <div>
+                <h2>Priorisierte Handlungsempfehlungen</h2>
+                <p class="muted">Die wichtigsten SEO-, AEO-, Hygiene-, Speed-, Mobile- und WCAG 2.2-Hebel nach Auswirkung sortiert.</p>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>PRIORITÄT</th>
+                    <th>BEREICH</th>
+                    <th>PROBLEM &amp; BEGRÜNDUNG</th>
+                    <th class="num">BETROFFEN</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTopIssuesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <div class="card-header-row" style="margin-bottom: 10px;">
+              <div>
+              <h2>Seiten mit größtem Optimierungspotenzial (Top 20 schwächste Seiten)</h2>
+              <p class="muted">Klicke auf eine Seite, um alle Abzüge &amp; Begründungen im Detail zu sehen. Kategorien: SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2.</p>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>PFAD</th>
+                    <th class="num">SCORE</th>
+                    <th class="num">SEO</th>
+                    <th class="num">AEO</th>
+                    <th class="num">HYGIENE</th>
+                    <th class="num">SPEED</th>
+                    <th class="num">MOBILE</th>
+                    <th class="num">WCAG 2.2</th>
+                    <th>HAUPT-BEGRÜNDUNG</th>
+                  </tr>
+                </thead>
+                <tbody id="auditWeakestPagesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: H-BAUM -->
+      <section class="tab-view hidden" id="viewHeadings">
+        <div class="section-toolbar">
+          <div class="kpi-strip" id="headingKpis"></div>
+          <div class="toolbar-row">
+            <div class="inline-filter-pills" id="headingFilterPills"></div>
+            <div class="toolbar-actions">
+              <input type="text" id="headingSearchInput" class="toolbar-search" placeholder="In H-Überschriften oder Pfaden suchen…" />
+              <button class="btn btn-outline btn-xs" id="btnToggleAllHeadings">Alle aufklappen</button>
+              <button class="btn btn-outline btn-xs" id="btnExportHeadingsCsv">H-Struktur CSV</button>
+              <button class="btn btn-excel btn-xs" id="btnExportHeadingsXlsx">H-Struktur Excel</button>
+            </div>
+          </div>
+        </div>
+        <div class="headings-list" id="headingsList"></div>
+      </section>
+
+      <!-- TAB 3: LINK CHECK -->
+      <section class="tab-view hidden" id="viewLinks">
+        <div class="section-toolbar">
+          <div class="toolbar-row">
+            <div>
+              <h2>Link Check (Interne &amp; Externe Links)</h2>
+              <p class="muted" id="linkCheckSubtitle">Prüfe alle auf der Website gefundenen Links auf 404, Timeouts oder Serverfehler.</p>
+            </div>
+            <div class="toolbar-actions">
+              <select id="linkCheckScope" class="select-sm">
+                <option value="all">Alle Links prüfen</option>
+                <option value="external">Nur externe Links</option>
+                <option value="internal">Nur interne Links</option>
+              </select>
+              <button class="btn btn-primary btn-xs" id="btnRunLinkCheck">Link-Check starten</button>
+              <button class="btn btn-outline btn-xs" id="btnExportLinksCsv">Links CSV</button>
+              <button class="btn btn-excel btn-xs" id="btnExportLinksXlsx">Links Excel</button>
+            </div>
+          </div>
+          <div class="job-progress hidden" id="linkCheckProgress" aria-live="polite">
+            <div class="job-progress-meta">
+              <strong id="linkCheckPhase">Prüfe Links…</strong>
+              <span class="job-progress-count" id="linkCheckMeta"></span>
+            </div>
+            <div class="progress-bar-wrap job-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="linkCheckBar">
+              <div class="progress-bar-fill" id="linkCheckBarFill"></div>
+            </div>
+          </div>
+          <div class="toolbar-row" style="margin-top: 12px;">
+            <div class="inline-filter-pills" id="linkFilterPills"></div>
+            <input type="text" id="linkSearchInput" class="toolbar-search" placeholder="Ziel-URL, Linktext oder Quellseite filtern…" />
+          </div>
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>STATUS</th>
+                <th>TYP</th>
+                <th>ZIEL-URL</th>
+                <th>LINKTEXT</th>
+                <th>GEFUNDEN AUF</th>
+                <th class="num">ZEIT</th>
+              </tr>
+            </thead>
+            <tbody id="linksTableBody"></tbody>
+          </table>
+          <div class="empty-table hidden" id="emptyLinksState">Noch kein Link-Check durchgeführt. Klicke oben auf „Link-Check starten“.</div>
+        </div>
+      </section>
+
+      <!-- TAB 4: REDIRECTS & ALTE URLS -->
+      <section class="tab-view hidden" id="viewRedirects">
+        <div class="redirects-layout">
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h2>Relaunch Redirect-Tester (Alte URLs / CSV prüfen)</h2>
+                <p class="muted">Prüfe alte URLs nach dem Relaunch auf saubere 301-Weiterleitungen, Redirect-Ketten oder 404-Seiten.</p>
+              </div>
+              <div class="toolbar-actions">
+                <label class="btn btn-outline btn-xs file-btn">
+                  CSV / TXT hochladen
+                  <input type="file" id="redirectCsvFile" accept=".csv,.txt" hidden />
+                </label>
+                <button class="btn btn-outline btn-xs" id="btnExportRedirectsCsv">Redirects CSV</button>
+                <button class="btn btn-excel btn-xs" id="btnExportRedirectsXlsx">Redirects Excel</button>
+              </div>
+            </div>
+
+            <div class="redirect-input-grid">
+              <div class="field">
+                <span>Alte URLs einfügen (eine pro Zeile – optional mit erwartetem Ziel getrennt durch <code>;</code> oder <code>,</code>)</span>
+                <textarea id="redirectUrlsInput" rows="5" placeholder="/alte-seite&#10;/alter-blog-artikel;/neuer-artikel&#10;https://deine-seite.de/noch-eine-url"></textarea>
+              </div>
+              <div class="field">
+                <span>Oder alte Sitemap-URL automatisch laden</span>
+                <input type="text" id="oldSitemapUrlInput" placeholder="https://alt.deine-seite.de/sitemap.xml" />
+                <button class="btn btn-primary" id="btnRunRedirectCheck" style="margin-top: 10px;">Redirects jetzt prüfen</button>
+                <div class="job-progress hidden" id="redirectCheckProgress" aria-live="polite" style="margin-top: 10px;">
+                  <div class="job-progress-meta">
+                    <strong id="redirectCheckPhase">Prüfe Weiterleitungen…</strong>
+                    <span class="job-progress-count" id="redirectCheckMeta"></span>
+                  </div>
+                  <div class="progress-bar-wrap job-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="redirectCheckBar">
+                    <div class="progress-bar-fill" id="redirectCheckBarFill"></div>
+                  </div>
+                </div>
+                <span class="muted small" id="redirectCheckStatus"></span>
+              </div>
+            </div>
+
+            <div class="toolbar-row" style="margin-top: 14px;">
+              <div class="inline-filter-pills" id="redirectFilterPills"></div>
+              <input type="text" id="redirectSearchInput" class="toolbar-search" placeholder="Alte URL oder Ziel-URL suchen…" />
+            </div>
+
+            <div class="table-container" style="margin-top: 10px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ERGEBNIS</th>
+                    <th>ALTE URL</th>
+                    <th>STATUS-KETTE</th>
+                    <th>FINAL-ZIEL</th>
+                    <th>ERWARTETES ZIEL</th>
+                    <th class="num">HOPS</th>
+                  </tr>
+                </thead>
+                <tbody id="redirectChecksTableBody"></tbody>
+              </table>
+              <div class="empty-table hidden" id="emptyRedirectChecksState">Noch keine alten URLs geprüft.</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 18px;">
+            <h2>Im Crawl gefundene Redirects (<span id="crawlRedirectsCount">0</span>)</h2>
+            <div class="table-container" style="margin-top: 10px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>STATUS</th>
+                    <th>URSPRUNGS-PFAD</th>
+                    <th>ZIEL-URL</th>
+                    <th>KETTE</th>
+                  </tr>
+                </thead>
+                <tbody id="crawlRedirectsTableBody"></tbody>
+              </table>
+              <div class="empty-table hidden" id="emptyCrawlRedirectsState">Keine Redirects im aktuellen Crawl gefunden.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SCRIPTS & TRACKING -->
+      <section class="tab-view hidden" id="viewScripts">
+        <div class="scripts-layout">
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h2>Erkannte Tracking-Badges</h2>
+                <p class="muted">Abdeckung deiner Tracking- &amp; Consent-Tools über alle gecrawlten HTML-Seiten.</p>
+              </div>
+              <button class="btn btn-outline btn-xs" id="btnOpenSettingsFromScripts">⚙ Tracking-Regeln bearbeiten</button>
+            </div>
+            <div class="tracker-cards-grid" id="trackerCardsGrid"></div>
+          </div>
+
+          <div class="card" style="margin-top: 18px;">
+            <div class="card-header-row">
+              <h2>Alle externen Scripts (<span id="externalScriptsTotal">0</span>)</h2>
+              <input type="text" id="scriptSearchInput" class="toolbar-search" placeholder="Script-URL oder Domain filtern…" />
+            </div>
+            <div class="table-container" style="margin-top: 10px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>SCRIPT URL</th>
+                    <th>HOST</th>
+                    <th class="num">SEITEN</th>
+                    <th>BEISPIEL-SEITEN</th>
+                  </tr>
+                </thead>
+                <tbody id="scriptsTableBody"></tbody>
+              </table>
+              <div class="empty-table hidden" id="emptyScriptsState">Keine externen Scripts gefunden.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Slide-Over Detail Drawer -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+  <aside class="detail-drawer hidden" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" tabindex="-1">
+    <div class="drawer-header">
+      <div class="drawer-title-wrap">
+        <div class="drawer-badges" id="drawerStatusBadges"></div>
+        <h2 id="drawerTitle">Seitendetails</h2>
+        <a id="drawerUrlLink" href="#" target="_blank" rel="noopener noreferrer" class="drawer-url"></a>
+      </div>
+      <button class="btn-close" id="btnCloseDrawer" title="Schließen" aria-label="Seitendetails schließen">×</button>
+    </div>
+
+    <div class="drawer-tabs" id="drawerTabs" role="tablist" aria-label="Seitendetails">
+      <button type="button" class="drawer-tab active" data-dtab="headings" role="tab" aria-selected="true" aria-controls="drawerBody">H-Struktur</button>
+      <button type="button" class="drawer-tab" data-dtab="audit" role="tab" aria-selected="false" aria-controls="drawerBody">Score &amp; Begründung</button>
+      <button type="button" class="drawer-tab" data-dtab="seo" role="tab" aria-selected="false" aria-controls="drawerBody">SEO &amp; Meta</button>
+      <button type="button" class="drawer-tab" data-dtab="schema" role="tab" aria-selected="false" aria-controls="drawerBody">Schema &amp; Tracking</button>
+      <button type="button" class="drawer-tab" data-dtab="links" role="tab" aria-selected="false" aria-controls="drawerBody">Links &amp; Redirects</button>
+      <button type="button" class="drawer-tab" data-dtab="note" role="tab" aria-selected="false" aria-controls="drawerBody">Notiz</button>
+    </div>
+
+    <div class="drawer-body" id="drawerBody" role="tabpanel"></div>
+  </aside>
+
+  <!-- Modal: Crawl Options -->
+  <div class="modal-backdrop hidden" id="newCrawlModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Crawl-Optionen &amp; Starten</h2>
+        <button class="btn-close" data-close-modal="newCrawlModal">×</button>
+      </div>
+      <form id="modalCrawlForm" class="modal-body">
+        <label class="field">
+          <span>Website-URL</span>
+          <input type="text" id="modalUrlInput" placeholder="https://deine-website.de" required />
+        </label>
+
+        <div class="modal-grid-2">
+          <label class="field">
+            <span>Crawl-Modus</span>
+            <select id="modalMode">
+              <option value="site">Ganze Website (alle URLs finden)</option>
+              <option value="single">Nur diese eine URL</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Rendering</span>
+            <select id="modalRenderMode">
+              <option value="auto">Auto (Schnell + JS-Fallback)</option>
+              <option value="fast">Schnell (nur HTML)</option>
+              <option value="js">Browser-Rendering (Chrome / SPA)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="modal-grid-2">
+          <label class="field">
+            <span>Max. Seiten</span>
+            <select id="modalMaxPages">
+              <option value="0" selected>Alle (ohne Limit)</option>
+              <option value="100">100 Seiten</option>
+              <option value="500">500 Seiten</option>
+              <option value="1000">1.000 Seiten</option>
+              <option value="2500">2.500 Seiten</option>
+              <option value="5000">5.000 Seiten</option>
+              <option value="custom">Eigene Anzahl…</option>
+            </select>
+            <input type="number" id="modalMaxPagesCustom" class="hidden" value="1000" min="1" placeholder="Anzahl Seiten" style="margin-top:4px" />
+          </label>
+          <label class="field">
+            <span>Geschwindigkeit</span>
+            <select id="modalConcurrency">
+              <option value="auto" selected>Auto (Automatisch max. Speed – Empfohlen)</option>
+              <option value="48">Turbo (48× parallel)</option>
+              <option value="80">Ultra (80× parallel – sehr schnell)</option>
+              <option value="120">Maximum (120× parallel – CDN/Staging)</option>
+              <option value="16">Schonend (16× parallel – kleine Server)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="quick-toggles">
+          <label class="check-label"><input type="checkbox" id="modalUseSitemap" checked /> Sitemap auslesen</label>
+          <label class="check-label"><input type="checkbox" id="modalFollowLinks" checked /> Internen Links folgen</label>
+        </div>
+
+        <details class="auth-details">
+          <summary>Staging-Passwortschutz (HTTP Basic Auth) – optional</summary>
+          <div class="auth-grid">
+            <label class="field">
+              <span>Benutzername</span>
+              <input type="text" id="modalAuthUser" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Passwort</span>
+              <input type="password" id="modalAuthPass" autocomplete="off" />
+            </label>
+          </div>
+        </details>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="newCrawlModal">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Crawl starten</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Tracking Settings -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>Tracking-Badges &amp; Script-Regeln</h2>
+        <button class="btn-close" data-close-modal="settingsModal">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom: 8px;">
+          Tracker werden <strong>automatisch</strong> erkannt — die Engine kennt über 1.600 Analytics-, Ads-, Consent-, Tag-Manager-, CRM- und Chat-Tools (Wappalyzer-Fingerprint-Datenbank) und zeigt diese mit Marken-Logo an.
+        </p>
+        <p class="muted" style="margin-bottom: 10px;">
+          Zusätzlich kannst du eigene Regeln definieren, die als Buchstaben-Badge (z. B. <code>B</code>, <code>G</code>, <code>M</code>) angezeigt werden:
+        </p>
+        <div id="trackerRulesEditor" class="rules-editor"></div>
+        <button type="button" class="btn btn-outline btn-xs" id="btnAddTrackerRule" style="align-self:flex-start;margin-top:4px;">+ Neue Regel hinzufügen</button>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="settingsModal">Schließen</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSettings">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast"></div>
+
+    <script type="module" src="/app.js?v=dark-tech-8"></script>
+</body>
+</html>
