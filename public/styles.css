@@ -1021,6 +1021,112 @@ body {
   color: var(--text-muted);
 }
 
+.field-label-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.help-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #8a8a8a;
+  cursor: help;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.help-tip:hover,
+.help-tip:focus-visible {
+  color: #52a8ff;
+  outline: none;
+}
+
+.help-tip .ui-icon {
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+}
+
+.help-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: min(280px, 70vw);
+  padding: 8px 10px;
+  background: rgba(10, 10, 10, 0.96);
+  border: 0;
+  border-radius: 0;
+  color: #ececec;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.12s ease, visibility 0.12s ease;
+}
+
+.ps-cell-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.ps-cell-with-tip .help-tip::after {
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 200px;
+}
+
+.help-tip:hover::after,
+.help-tip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Near the right edge of the options grid, open tip to the left */
+.quick-options-grid > .field:nth-child(4n) .help-tip::after,
+.modal-grid-2 > .field:nth-child(2n) .help-tip::after {
+  left: auto;
+  right: 0;
+}
+
+.auth-details-inline > summary .help-tip,
+.auth-details > summary .help-tip {
+  margin-left: 2px;
+}
+
+.auth-details-inline > summary .help-tip::after,
+.auth-details > summary .help-tip::after {
+  left: 0;
+  right: auto;
+  max-width: min(300px, 80vw);
+}
+
 .field-label-row {
   display: flex;
   align-items: center;

@@ -534,6 +534,51 @@ function uiIcon(name) {
   return `<svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${UI_ICONS[name] || UI_ICONS.code}</svg>`;
 }
 
+/** Help texts for crawl option labels (Welcome + Options modal). */
+const SETTING_TIP_TEXT = {
+  mode: 'Welche URLs erfasst werden. „Ganze Website“ folgt Sitemap + Links; „Pfad + Unterseiten“ bleibt unter dem Startpfad; „Nur diese URL“ prüft genau eine Seite.',
+  rendering: 'Wie HTML geholt wird. „Schnell“ = nur Server-HTML (schnell); „Browser“ lädt Chrome inkl. JavaScript (langsamer, für SPAs); „Auto“ versucht schnell und fällt bei leerem Inhalt auf JS zurück.',
+  maxPages: 'Obergrenze der gecrawlten Seiten. Weniger = schneller fertig und weniger Last; „Alle“ kann auf großen Sites lange dauern.',
+  speed: 'Parallele Requests. Höher = schnellerer Crawl, aber mehr Last auf dem Zielserver. „Schonend“ für kleine/Staging-Server; „Auto“ passt die Parallelität an.',
+  pagespeed: 'Nach dem Crawl: lokale Mobile-/Desktop-Messung inkl. wirklich geladener Bild-Bytes. Sample misst wenige repräsentative Seiten (schnell); „Jede Seite“ ist genauer, aber deutlich langsamer.',
+  basicAuth: 'HTTP-Benutzer/Passwort für passwortgeschützte Staging-Seiten (Basic Auth). Nur im Speicher für den Crawl, nicht in Crawl-JSON gespeichert.',
+  session: 'Formular-Login einmalig → Session-Cookies für geschützte Bereiche (z. B. Kundenportal). Passwort wird nicht persistiert; Session läuft nach ca. 2 Stunden ab.'
+};
+
+const SETTING_TIP_LABEL = {
+  mode: 'Crawl-Modus',
+  rendering: 'Rendering',
+  maxPages: 'Max. Seiten',
+  speed: 'Geschwindigkeit',
+  pagespeed: 'PageSpeed',
+  basicAuth: 'Basic Auth',
+  session: 'Login / Session'
+};
+
+function mountSettingTips(root = document) {
+  root.querySelectorAll('[data-setting-tip]').forEach((el) => {
+    if (el.dataset.tipMounted === '1') return;
+    const key = el.getAttribute('data-setting-tip');
+    const text = SETTING_TIP_TEXT[key];
+    if (!text) return;
+    el.dataset.tipMounted = '1';
+    el.classList.add('field-label-with-tip');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'help-tip';
+    btn.dataset.tip = text;
+    btn.setAttribute('aria-label', `Hilfe: ${SETTING_TIP_LABEL[key] || key}`);
+    btn.innerHTML = uiIcon('info');
+    const stop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    btn.addEventListener('click', stop);
+    btn.addEventListener('mousedown', stop);
+    el.appendChild(btn);
+  });
+}
+
 function crawlPercent(crawl) {
   const crawled = Math.max(0, Number(crawl.progress?.crawled) || 0);
   const queued = Math.max(1, Number(crawl.progress?.queued) || 0);
@@ -603,26 +648,89 @@ function getTopbarCrawlPayload() {
   };
 }
 
+function crawlPageSpeedMeta() {
+  const c = state.currentCrawl;
+  const mode = c?.pageSpeedSummary?.mode || c?.pageSpeedMode || 'sample';
+  const configured = Number(c?.pageSpeedSampleSize);
+  const measured = Number(c?.pageSpeedSummary?.pageCount || c?.pageSpeedSummary?.sampleCount);
+  // Prefer configured sample size (e.g. 10), not “how many finished measuring”
+  const sampleSize = (Number.isFinite(configured) && configured > 0)
+    ? configured
+    : (Number.isFinite(measured) && measured > 0 ? measured : 10);
+  return { mode, sampleSize: Math.max(1, sampleSize) };
+}
+
+function pageSpeedSampleLabel(sampleSize) {
+  return `Sample (${sampleSize})`;
+}
+
+function renderPageSpeedSampleMark(tip, label) {
+  return `<span class="ps-cell-with-tip">
+    <span class="pill pill-gray">${escapeHtml(label)}</span>
+    <button type="button" class="help-tip" data-tip="${escapeHtml(tip)}" aria-label="Hilfe: ${escapeHtml(label)}" data-stop-row="1">${uiIcon('info')}</button>
+  </span>`;
+}
+
 function renderPageSpeedCell(page, kind) {
+  const { mode, sampleSize } = crawlPageSpeedMeta();
+  const sampleLabel = pageSpeedSampleLabel(sampleSize);
+  const sampleTip = `PageSpeed im Sample-Modus (${sampleSize} Seiten werden gemessen). Diese Zeile hat keinen Einzelwert – der Speed-Score kommt von der Stichprobe. Für Werte pro Seite: „Jede Seite“ wählen.`;
+  const pendingSampleTip = `PageSpeed startet nach dem Crawl als Sample (${sampleSize} Seiten). Nicht jede URL bekommt PS GESAMT / Mobile / Desktop.`;
+  const pendingAllTip = 'PageSpeed wird nach dem Crawl für diese Seite gemessen (Mobile + Desktop).';
+
   const ps = page?.pageSpeed;
-  if (!ps) return '<span class="muted">–</span>';
-  if (ps.measured === false || (ps.mode === 'sample' && !ps.measured && ps.overall == null)) {
-    return '<span class="pill pill-gray" title="PageSpeed nur als Sample gemessen – diese Seite wurde nicht einzeln geprüft">Sample</span>';
+  const hasScore = ps && (
+    Number.isFinite(Number(ps.overall))
+    || Number.isFinite(Number(ps.mobile?.score))
+    || Number.isFinite(Number(ps.desktop?.score))
+  );
+
+  // No measurement yet (crawl läuft / PS-Phase steht noch aus)
+  if (!ps || (!hasScore && ps.measured !== true && ps.measured !== false)) {
+    if (mode === 'sample') return renderPageSpeedSampleMark(pendingSampleTip, sampleLabel);
+    return renderPageSpeedSampleMark(pendingAllTip, '…');
   }
+
+  // Sample-Crawl: Seite nicht in der Stichprobe
+  if (ps.measured === false || (mode === 'sample' && !hasScore)) {
+    return renderPageSpeedSampleMark(sampleTip, sampleLabel);
+  }
+
   let score = null;
   if (kind === 'mobile') score = ps.mobile?.score;
   else if (kind === 'desktop') score = ps.desktop?.score;
   else score = ps.overall;
   if (score == null || !Number.isFinite(Number(score))) {
-    return ps.mode === 'sample'
-      ? '<span class="pill pill-gray" title="PageSpeed-Sample">Sample</span>'
-      : '<span class="muted">–</span>';
+    if (mode === 'sample' || ps.mode === 'sample') {
+      return renderPageSpeedSampleMark(sampleTip, sampleLabel);
+    }
+    return '<span class="muted">–</span>';
   }
   const pill = renderScorePill(score, null, page.url);
-  if (ps.mode === 'sample' && ps.measured) {
+  if ((ps.mode === 'sample' || mode === 'sample') && ps.measured) {
     return `<span title="Einzeln gemessen (Teil des Samples)">${pill}</span>`;
   }
   return pill;
+}
+
+function renderImageWeightCell(page, kind) {
+  const { mode, sampleSize } = crawlPageSpeedMeta();
+  const ps = page?.pageSpeed;
+  if (!ps || ps.measured === false) {
+    const tip = ps?.measured === false
+      ? `Keine Image-Weight-Messung: Seite nicht im PageSpeed-Sample (${sampleSize}).`
+      : `Bild-KB erscheinen nach der PageSpeed-Phase${mode === 'sample' ? ` (Sample ${sampleSize})` : ''}.`;
+    return renderPageSpeedSampleMark(tip, mode === 'sample' ? pageSpeedSampleLabel(sampleSize) : '…');
+  }
+  const kb = kind === 'desktop' ? ps.desktop?.imageKbTotal : ps.mobile?.imageKbTotal;
+  if (kb == null || !Number.isFinite(Number(kb))) return '<span class="muted">–</span>';
+  const n = Number(kb);
+  const cls = n > 1500 ? 'pill-amber' : n > 1000 ? 'pill-blue' : 'pill-green';
+  const heavy = kind === 'desktop'
+    ? (ps.desktop?.heavyImages?.length || 0)
+    : (ps.mobile?.heavyImages?.length || 0);
+  const tip = `Tatsächlich geladene Bild-Bytes (${kind === 'desktop' ? 'Desktop' : 'Mobile'}-Viewport). srcset-Stufen ohne Load zählen nicht.${heavy ? ` ${heavy} Datei(en) ≥100 KB.` : ''}`;
+  return `<span class="pill ${cls} tabular" title="${escapeHtml(tip)}">${n.toLocaleString('de-DE')} KB</span>`;
 }
 
 function syncUltraRedirectInputsFromMain() {
@@ -996,6 +1104,34 @@ const TABLE_COLUMNS = [
     drawerFocus: 'audit-score',
     sortValue: (p) => Number(p.pageSpeed?.desktop?.score ?? (p.pageSpeed?.measured === false ? -2 : -1)),
     render: (p) => renderPageSpeedCell(p, 'desktop')
+  },
+  {
+    id: 'pagespeed_mobile_img',
+    group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
+    label: 'Bilder Mobile KB (geladen)',
+    header: 'IMG M KB',
+    defaultVisible: false,
+    defaultWidth: 92,
+    sortable: true,
+    numeric: true,
+    drawerTab: 'seo',
+    drawerFocus: 'images-weight',
+    sortValue: (p) => Number(p.pageSpeed?.mobile?.imageKbTotal ?? (p.pageSpeed?.measured === false ? -2 : -1)),
+    render: (p) => renderImageWeightCell(p, 'mobile')
+  },
+  {
+    id: 'pagespeed_desktop_img',
+    group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
+    label: 'Bilder Desktop KB (geladen)',
+    header: 'IMG D KB',
+    defaultVisible: false,
+    defaultWidth: 92,
+    sortable: true,
+    numeric: true,
+    drawerTab: 'seo',
+    drawerFocus: 'images-weight',
+    sortValue: (p) => Number(p.pageSpeed?.desktop?.imageKbTotal ?? (p.pageSpeed?.measured === false ? -2 : -1)),
+    render: (p) => renderImageWeightCell(p, 'desktop')
   },
   {
     id: 'audit_mobile',
@@ -1763,6 +1899,7 @@ async function loadAppVersion() {
 }
 
 async function init() {
+  mountSettingTips();
   loadVisibleColumns();
   loadColumnWidths();
   bindEvents();
@@ -2518,6 +2655,11 @@ function renderAuditTab() {
   const psModeLabel = psMode === 'sample'
     ? `Sample ${c.pageSpeedSampleSize || ps?.pageCount || ps?.sampleCount || 10} (${ps?.pageCount || ps?.sampleCount || 0} von ${ps?.eligibleCount || '–'} gemessen)`
     : `Alle Seiten (${ps?.pageCount || ps?.sampleCount || 0})`;
+  const imgM = ps?.mobileImageKb;
+  const imgD = ps?.desktopImageKb;
+  const imgHint = (Number.isFinite(imgM) || Number.isFinite(imgD))
+    ? `<span title="Summe der im jeweiligen Viewport wirklich geladenen Bilder (nicht alle srcset-Stufen)">Bilder geladen M <b class="tabular">${Number.isFinite(imgM) ? `${imgM.toLocaleString('de-DE')} KB` : '–'}</b> / D <b class="tabular">${Number.isFinite(imgD) ? `${imgD.toLocaleString('de-DE')} KB` : '–'}</b></span>`
+    : '';
   const pageSpeedBanner = ps
     ? `<div class="audit-pagespeed-banner" style="margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center">
         <strong>PageSpeed</strong>
@@ -2525,7 +2667,8 @@ function renderAuditTab() {
         <span>Gesamt <b class="tabular" style="color:${scoreColorHex(ps.overall)}">${ps.overall}</b></span>
         <span>Mobile <b class="tabular" style="color:${scoreColorHex(ps.mobile)}">${ps.mobile}</b></span>
         <span>Desktop <b class="tabular" style="color:${scoreColorHex(ps.desktop)}">${ps.desktop}</b></span>
-        <span class="muted small">60 % Mobile + 40 % Desktop</span>
+        ${imgHint}
+        <span class="muted small">60 % Mobile + 40 % Desktop · Bild-KB = geladen, nicht srcset-Inventar</span>
       </div>`
     : '';
 
@@ -3615,6 +3758,44 @@ function renderDrawerBody() {
           </div>
         ` : `<div class="issue-callout ok">Keine fehlenden Alt-Attribute (dekorative alt="" sind OK). ${page.imageCount} Bilder geprüft.</div>`}
       </div>
+
+      ${(() => {
+        const ps = page.pageSpeed;
+        if (!ps || ps.measured === false) {
+          return `<div class="detail-section" data-drawer-focus="images-weight">
+            <h3>Bild-Gewicht (geladen)</h3>
+            <div class="issue-callout">${ps?.mode === 'sample' ? 'Diese Seite war nicht im PageSpeed-Sample – keine Image-Weight-Messung.' : 'Noch keine PageSpeed-Messung für diese Seite.'}</div>
+          </div>`;
+        }
+        const m = ps.mobile || {};
+        const d = ps.desktop || {};
+        const heavy = Array.isArray(m.heavyImages) ? m.heavyImages : [];
+        return `<div class="detail-section" data-drawer-focus="images-weight">
+          <h3>Bild-Gewicht (geladen)</h3>
+          <p class="muted small" style="margin:0 0 10px">Zählt nur Dateien, die der Browser im Viewport wirklich geladen hat – nicht jede srcset-Stufe.</p>
+          <div class="meta-grid">
+            <div class="meta-box">
+              <div class="meta-box-label"><span>Mobile</span><span class="pill ${(m.imageKbTotal || 0) > 1500 ? 'pill-amber' : 'pill-green'}">${Number(m.imageKbTotal || 0).toLocaleString('de-DE')} KB</span></div>
+              <div class="small muted">${m.imageCount || 0} Requests · ${(m.heavyImages || []).length} ≥100 KB</div>
+            </div>
+            <div class="meta-box">
+              <div class="meta-box-label"><span>Desktop</span><span class="pill ${(d.imageKbTotal || 0) > 2500 ? 'pill-amber' : 'pill-green'}">${Number(d.imageKbTotal || 0).toLocaleString('de-DE')} KB</span></div>
+              <div class="small muted">${d.imageCount || 0} Requests · ${(d.heavyImages || []).length} ≥100 KB</div>
+            </div>
+          </div>
+          ${heavy.length ? `
+            <h4 style="margin:12px 0 8px;font-size:13px">Schwere Mobile-Bilder (≥100 KB)</h4>
+            <div class="meta-grid">
+              ${heavy.slice(0, 12).map((img) => `
+                <div class="meta-box">
+                  <div class="meta-box-label"><span class="pill pill-amber">${img.kb} KB</span></div>
+                  <div class="small" style="font-family:monospace;word-break:break-all">${escapeHtml(img.url || '')}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="issue-callout ok" style="margin-top:10px">Keine geladenen Mobile-Bilder ≥100 KB.</div>`}
+        </div>`;
+      })()}
     `;
   } else if (state.drawerTab === 'schema') {
     const detected = page.tracking?.detected || [];
@@ -4034,7 +4215,7 @@ function bindEvents() {
 
   // Table body click -> external URL link, inline expand button OR open detail drawer
   $('pagesTableBody').addEventListener('click', (e) => {
-    if (e.target.closest('[data-stop-row]')) return;
+    if (e.target.closest('.help-tip, [data-stop-row]')) return;
     const toggleBtn = e.target.closest('[data-toggle-cell]');
     if (toggleBtn) {
       e.stopPropagation();

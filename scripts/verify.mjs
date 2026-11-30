@@ -2,7 +2,7 @@
  * Deterministic smoke + unit checks for Site Check Ultra (test-gate / npm run verify).
  */
 import { pathMatchesPrefix } from '../lib/crawler.js';
-import { combinePageSpeedScores, pickPageSpeedSamples } from '../lib/pagespeed.js';
+import { combinePageSpeedScores, pickPageSpeedSamples, summarizeImageBytes } from '../lib/pagespeed.js';
 import { buildCrawlSummary } from '../lib/store.js';
 
 let failed = 0;
@@ -24,6 +24,19 @@ assert(pathMatchesPrefix('/other', '/kundenportal') === false, 'path unrelated')
 assert(combinePageSpeedScores(80, 100) === 88, 'pagespeed 60/40 combine');
 assert(combinePageSpeedScores(null, 50) === 50, 'pagespeed desktop-only');
 assert(combinePageSpeedScores(70, null) === 70, 'pagespeed mobile-only');
+
+const imgSum = summarizeImageBytes([
+  { url: 'https://ex.de/a-small.webp', bytes: 40 * 1024 },
+  { url: 'https://ex.de/b-heavy.jpg', bytes: 280 * 1024 },
+  { url: 'https://ex.de/c-heavy.jpg', bytes: 120 * 1024 },
+  { url: 'https://ex.de/d-zero.png', bytes: 0 }
+]);
+assert(imgSum.imageCount === 4, 'image weight count');
+assert(imgSum.imageKbTotal === 440, 'image weight total kb');
+assert(imgSum.heavyImages.length === 2, 'heavy images >=100kb only');
+assert(imgSum.heavyImages[0].url.includes('b-heavy'), 'heavy sorted desc');
+assert(summarizeImageBytes([]).imageKbTotal === 0, 'empty image weight');
+assert(summarizeImageBytes(null).imageCount === 0, 'null image weight');
 
 const pages = Array.from({ length: 50 }, (_, i) => ({
   url: `https://ex.de/p${i}`,
