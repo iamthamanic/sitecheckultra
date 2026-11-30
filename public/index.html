@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,38 +8,59 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=dark-tech-22" />
+    <link rel="stylesheet" href="/styles.css?v=dark-tech-26" />
 </head>
 <body>
   <div id="app">
     <!-- Compact Single-Row Premium App Bar -->
     <header class="app-topbar">
       <div class="topbar-left">
-        <button type="button" class="brand-logo-btn" id="btnBrandHome" title="Startseite (URL eingeben &amp; gespeicherte Crawls)" aria-label="Site Check Ultra Startseite">
+        <button type="button" class="brand-logo-btn" id="btnBrandHome" data-i18n-title="brand.homeTitle" data-i18n-aria="brand.home" title="Home (enter URL &amp; saved crawls)" aria-label="Site Check Ultra home">
           <img class="brand-logo-img" src="/brand/site-check-ultra.png" width="252" height="52" alt="Site Check Ultra Logo" />
         </button>
-        <span class="brand-version" id="brandVersion" title="Installierte Version" aria-label="App-Version" hidden></span>
+        <span class="brand-version" id="brandVersion" data-i18n-title="brand.version" title="Installed version" aria-label="App version" hidden></span>
       </div>
 
       <form id="topCrawlForm" class="topbar-url-form">
         <span class="url-globe" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         </span>
-        <input type="text" id="topUrlInput" placeholder="Website-URL eingeben (z. B. https://deine-seite.de)…" autocomplete="off" />
-        <button type="button" class="topbar-opt-btn" id="btnCrawlOptions" title="Crawl-Optionen (Rendering, Max. Seiten, Geschwindigkeit, Passwortschutz)">Optionen</button>
-        <button type="submit" class="btn btn-primary btn-xs btn-ultra-check" id="btnUltraCheck" title="Ultra Check starten">Ultra Check</button>
+        <input type="text" id="topUrlInput" data-i18n-placeholder="top.urlPlaceholder" placeholder="Enter website URL (e.g. https://yoursite.com)…" autocomplete="off" />
+        <button type="button" class="topbar-opt-btn" id="btnCrawlOptions" data-i18n="top.options" data-i18n-title="top.optionsTitle" title="Crawl options">Options</button>
+        <button type="submit" class="btn btn-primary btn-xs btn-ultra-check" id="btnUltraCheck" data-i18n="top.ultra" data-i18n-title="top.ultraTitle" title="Start Ultra Check">Ultra Check</button>
       </form>
 
       <div class="topbar-right">
+        <div class="lang-switcher" id="langSwitcher">
+          <button type="button" class="lang-dd-btn" id="langDdBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="langDdMenu" data-i18n-aria="lang.label" aria-label="Sprache">
+            <span class="lang-flag" id="langDdFlag" aria-hidden="true">🇩🇪</span>
+            <span class="lang-dd-code" id="langDdCode">DE</span>
+            <svg class="lang-dd-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <ul class="lang-dd-menu hidden" id="langDdMenu" role="listbox" tabindex="-1">
+            <li role="option" class="lang-dd-option" data-lang="de" aria-selected="true">
+              <span class="lang-flag" aria-hidden="true">🇩🇪</span>
+              <span class="lang-dd-name" data-i18n="lang.de">Deutsch</span>
+            </li>
+            <li role="option" class="lang-dd-option" data-lang="en" aria-selected="false">
+              <span class="lang-flag" aria-hidden="true">🇬🇧</span>
+              <span class="lang-dd-name" data-i18n="lang.en">English</span>
+            </li>
+            <li role="option" class="lang-dd-option" data-lang="tr" aria-selected="false">
+              <span class="lang-flag" aria-hidden="true">🇹🇷</span>
+              <span class="lang-dd-name" data-i18n="lang.tr">Türkçe</span>
+            </li>
+          </ul>
+        </div>
         <div class="crawl-switcher">
-          <select id="crawlSelect" title="Gespeicherte Crawls wechseln">
-            <option value="">Crawls…</option>
+          <select id="crawlSelect" data-i18n-title="top.crawlsTitle" title="Switch saved crawls">
+            <option value="" data-i18n="top.crawls">Crawls…</option>
           </select>
         </div>
-        <button class="topbar-icon-btn" id="btnRecrawl" disabled title="Aktuelle Website erneut crawlen">
+        <button class="topbar-icon-btn" id="btnRecrawl" disabled data-i18n-title="top.recrawl" title="Recrawl current website">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
         </button>
-        <button class="topbar-icon-btn" id="btnSettings" title="Tracker-Erkennung &amp; Script-Regeln">
+        <button class="topbar-icon-btn" id="btnSettings" data-i18n-title="top.settings" title="Tracker detection &amp; script rules">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </div>
@@ -48,13 +69,13 @@
     <!-- Live Crawl Progress Banner -->
     <section class="progress-banner hidden" id="progressBanner">
       <div class="progress-info">
-        <strong id="progressPhase">Crawle…</strong>
+        <strong id="progressPhase" data-i18n="progress.crawling">Crawling…</strong>
         <span class="progress-meta" id="progressMeta"></span>
         <span class="progress-url" id="progressCurrentUrl"></span>
       </div>
       <div class="progress-actions">
         <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBarFill"></div></div>
-        <button class="btn btn-danger btn-xs" id="btnStopCrawl">Stoppen</button>
+        <button class="btn btn-danger btn-xs" id="btnStopCrawl" data-i18n="progress.stop">Stop</button>
       </div>
     </section>
 
@@ -63,37 +84,37 @@
       <div class="subnav-row">
         <nav class="main-tabs" id="mainTabs">
           <button class="tab-btn active" data-tab="pages">
-            Alle Seiten <span class="tab-badge" id="tabCountPages">0</span>
+            <span data-i18n="tab.pages">All pages</span> <span class="tab-badge" id="tabCountPages">0</span>
           </button>
           <button class="tab-btn" data-tab="audit">
-            Audit Report <span class="tab-badge" id="tabCountAudit">–</span>
+            <span data-i18n="tab.audit">Audit report</span> <span class="tab-badge" id="tabCountAudit">–</span>
           </button>
           <button class="tab-btn" data-tab="headings">
-            H-Baum <span class="tab-badge" id="tabCountHeadings">0</span>
+            <span data-i18n="tab.headings">Heading tree</span> <span class="tab-badge" id="tabCountHeadings">0</span>
           </button>
           <button class="tab-btn" data-tab="links">
-            Link Check <span class="tab-badge" id="tabCountLinks">0</span>
+            <span data-i18n="tab.links">Link check</span> <span class="tab-badge" id="tabCountLinks">0</span>
           </button>
           <button class="tab-btn" data-tab="redirects">
-            Redirects <span class="tab-badge" id="tabCountRedirects">0</span>
+            <span data-i18n="tab.redirects">Redirects</span> <span class="tab-badge" id="tabCountRedirects">0</span>
           </button>
           <button class="tab-btn" data-tab="scripts">
-            Scripts <span class="tab-badge" id="tabCountScripts">0/0</span>
+            <span data-i18n="tab.scripts">Scripts</span> <span class="tab-badge" id="tabCountScripts">0/0</span>
           </button>
         </nav>
 
         <div class="subnav-actions">
-          <span class="link-status-label" id="linkStatusLabel">Bereit.</span>
-          <button class="btn btn-outline btn-xs" id="btnCheckLinks" disabled title="Interne &amp; externe Links auf 404 prüfen">Links prüfen</button>
-          <button class="btn btn-outline btn-xs" id="btnExportCsv" disabled title="Aktuelle Ansicht als CSV exportieren (bei Seiten: nur sichtbare Spalten)">
+          <span class="link-status-label" id="linkStatusLabel" data-i18n="links.ready">Ready.</span>
+          <button class="btn btn-outline btn-xs" id="btnCheckLinks" disabled data-i18n="links.check" data-i18n-title="links.checkTitle" title="Check links for 404s">Check links</button>
+          <button class="btn btn-outline btn-xs" id="btnExportCsv" disabled data-i18n-title="export.csvTitle" title="Export CSV">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            CSV
+            <span data-i18n="export.csv">CSV</span>
           </button>
-          <button class="btn btn-excel btn-xs" id="btnExportXlsx" disabled title="Excel (.xlsx) – bei Seiten-Tab: sichtbare Spalten steuern das Blatt „Alle Seiten“ / Einzel-H">
+          <button class="btn btn-excel btn-xs" id="btnExportXlsx" disabled data-i18n-title="export.excelTitle" title="Excel">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="17"/><line x1="16" y1="13" x2="8" y2="17"/></svg>
-            Excel (.xlsx)
+            <span data-i18n="export.excel">Excel (.xlsx)</span>
           </button>
-          <button class="btn btn-primary btn-xs" id="btnDownloadReport" disabled title="Formatierter SEO/AEO/Hygiene Audit-Report zum Öffnen &amp; Drucken als PDF">
+          <button class="btn btn-primary btn-xs" id="btnDownloadReport" disabled data-i18n="export.report" data-i18n-title="export.reportTitle" title="Report">
             Report
           </button>
         </div>
@@ -103,8 +124,8 @@
       <div class="filter-strip hidden" id="pagesFilterBar">
         <div class="search-wrap">
           <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" id="searchInput" placeholder="Überall suchen… (⌘K)" autocomplete="off" />
-          <button class="search-clear hidden" id="searchClear" title="Suche leeren">×</button>
+          <input type="text" id="searchInput" data-i18n-placeholder="search.placeholder" placeholder="Search everywhere… (⌘K)" autocomplete="off" />
+          <button class="search-clear hidden" id="searchClear" data-i18n-title="search.clear" title="Clear search">×</button>
         </div>
 
         <div class="filter-pills-scroll">
@@ -112,30 +133,30 @@
         </div>
 
         <div class="table-controls-right">
-          <button type="button" class="btn btn-danger-soft btn-xs hidden" id="btnClearColumnFilters" title="Alle aktiven Spaltenfilter leeren">
-            Filter (<span id="activeColFiltersCount">0</span>) ×
+          <button type="button" class="btn btn-danger-soft btn-xs hidden" id="btnClearColumnFilters" data-i18n-title="filter.clearTitle" title="Clear column filters">
+            <span data-i18n="filter.clear">Filters</span> (<span id="activeColFiltersCount">0</span>) ×
           </button>
-          <button type="button" class="btn btn-outline btn-xs" id="btnExpandAllTableHeadings" title="Alle H-Listen direkt in der Tabelle vollständig ausklappen">
-            H-Listen
+          <button type="button" class="btn btn-outline btn-xs" id="btnExpandAllTableHeadings" data-i18n="filter.hLists" data-i18n-title="filter.hListsTitle" title="Expand H lists">
+            H lists
           </button>
 
           <div class="column-picker-wrap">
-            <button type="button" class="btn btn-dark btn-xs" id="btnColumnPicker">
-              ⊞ Spalten <span class="col-count-badge" id="columnCountBadge">0/0</span>
+            <button type="button" class="btn btn-dark btn-xs" id="btnColumnPicker" data-i18n-title="cols.pickerTitle">
+              ⊞ <span data-i18n="cols.picker">Spalten</span> <span class="col-count-badge" id="columnCountBadge">0/0</span>
             </button>
             <div class="column-picker-popover hidden" id="columnPickerPopover">
               <div class="popover-header">
-                <strong>Tabellenspalten auswählen</strong>
-                <button type="button" class="btn-close" id="btnCloseColumnPicker">×</button>
+                <strong data-i18n="cols.title">Tabellenspalten auswählen</strong>
+                <button type="button" class="btn-close" id="btnCloseColumnPicker" data-i18n-aria="modal.close" aria-label="Close">×</button>
               </div>
               <div class="popover-presets">
-                <button type="button" class="preset-btn" data-col-preset="default">Standard + H-Struktur</button>
-                <button type="button" class="preset-btn" data-col-preset="audit">Audit &amp; Scores</button>
-                <button type="button" class="preset-btn" data-col-preset="headings">Nur H-Tags</button>
-                <button type="button" class="preset-btn" data-col-preset="headings_slots">Alle Einzel-H (1. H1, 1. H2…)</button>
-                <button type="button" class="preset-btn" data-col-preset="compact">Relaunch Kompakt</button>
-                <button type="button" class="preset-btn" data-col-preset="all">Alle an</button>
-                <button type="button" class="preset-btn" id="btnResetColWidths" title="Alle Spaltenbreiten auf Standard zurücksetzen">Breiten reset</button>
+                <button type="button" class="preset-btn" data-col-preset="default" data-i18n="cols.presetDefault">Standard + H-Struktur</button>
+                <button type="button" class="preset-btn" data-col-preset="audit" data-i18n="cols.presetAudit">Audit &amp; Scores</button>
+                <button type="button" class="preset-btn" data-col-preset="headings" data-i18n="cols.presetHeadings">Nur H-Tags</button>
+                <button type="button" class="preset-btn" data-col-preset="headings_slots" data-i18n="cols.presetSlots">Alle Einzel-H (1. H1, 1. H2…)</button>
+                <button type="button" class="preset-btn" data-col-preset="compact" data-i18n="cols.presetCompact">Relaunch Kompakt</button>
+                <button type="button" class="preset-btn" data-col-preset="all" data-i18n="cols.presetAll">Alle an</button>
+                <button type="button" class="preset-btn" id="btnResetColWidths" data-i18n="cols.resetWidths" data-i18n-title="cols.resetWidthsTitle">Breiten reset</button>
               </div>
               <div class="popover-groups" id="columnPickerGroups"></div>
             </div>
@@ -160,106 +181,106 @@
               <div class="quick-url-row">
                 <div class="quick-url-input-wrap">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                  <input type="text" id="quickUrlInput" placeholder="https://deine-website.de" required />
+                  <input type="text" id="quickUrlInput" data-i18n-placeholder="welcome.urlExample" placeholder="https://deine-website.de" required />
                 </div>
                 <button type="submit" class="btn btn-primary btn-hero">
-                  Seite scannen
+                  <span data-i18n="welcome.scan">Scan site</span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </button>
               </div>
 
               <div class="quick-options-grid">
                 <label class="field">
-                  <span data-setting-tip="mode">Crawl-Modus</span>
+                  <span data-setting-tip="mode" data-i18n="welcome.mode">Crawl mode</span>
                   <select id="quickMode">
-                    <option value="site" selected>Ganze Website (alle URLs)</option>
-                    <option value="path">Dieser Pfad + Unterseiten</option>
-                    <option value="single">Nur diese eine URL</option>
+                    <option value="site" selected data-i18n="mode.site">Entire website (all URLs)</option>
+                    <option value="path" data-i18n="mode.path">This path + subpages</option>
+                    <option value="single" data-i18n="mode.single">This URL only</option>
                   </select>
                 </label>
 
                 <label class="field">
-                  <span data-setting-tip="rendering">Rendering</span>
+                  <span data-setting-tip="rendering" data-i18n="welcome.rendering">Rendering</span>
                   <select id="quickRenderMode">
-                    <option value="auto" selected>Auto (Schnell + JS-Fallback)</option>
-                    <option value="fast">Schnell (nur HTML)</option>
-                    <option value="js">Browser-Rendering (Chrome)</option>
+                    <option value="auto" selected data-i18n="render.auto">Auto (fast + JS fallback)</option>
+                    <option value="fast" data-i18n="render.fast">Fast (HTML only)</option>
+                    <option value="js" data-i18n="render.js">Browser rendering (Chrome)</option>
                   </select>
                 </label>
 
                 <label class="field">
-                  <span data-setting-tip="maxPages">Max. Seiten</span>
+                  <span data-setting-tip="maxPages" data-i18n="welcome.maxPages">Max. pages</span>
                   <select id="quickMaxPages">
-                    <option value="0" selected>Alle (ohne Limit)</option>
-                    <option value="100">100 Seiten</option>
-                    <option value="500">500 Seiten</option>
-                    <option value="1000">1.000 Seiten</option>
-                    <option value="2500">2.500 Seiten</option>
-                    <option value="5000">5.000 Seiten</option>
-                    <option value="custom">Eigene Anzahl…</option>
+                    <option value="0" selected data-i18n="max.all">All (no limit)</option>
+                    <option value="100">100</option>
+                    <option value="500">500</option>
+                    <option value="1000">1,000</option>
+                    <option value="2500">2,500</option>
+                    <option value="5000">5,000</option>
+                    <option value="custom" data-i18n="max.custom">Custom number…</option>
                   </select>
-                  <input type="number" id="quickMaxPagesCustom" class="hidden" value="1000" min="1" placeholder="Anzahl Seiten" style="margin-top:4px" />
+                  <input type="number" id="quickMaxPagesCustom" class="hidden" value="1000" min="1" data-i18n-placeholder="welcome.pagesPlaceholder" placeholder="Pages" style="margin-top:4px" />
                 </label>
 
                 <label class="field">
-                  <span data-setting-tip="speed">Geschwindigkeit</span>
+                  <span data-setting-tip="speed" data-i18n="welcome.speed">Speed</span>
                   <select id="quickConcurrency">
-                    <option value="auto" selected>Auto (Automatisch max. Speed)</option>
-                    <option value="48">Turbo (48× parallel)</option>
-                    <option value="80">Ultra (80× parallel)</option>
-                    <option value="120">Maximum (120× parallel)</option>
-                    <option value="16">Schonend (16× parallel)</option>
+                    <option value="auto" selected data-i18n="speed.auto">Auto (max speed)</option>
+                    <option value="48" data-i18n="speed.turbo">Turbo (48× parallel)</option>
+                    <option value="80" data-i18n="speed.ultra">Ultra (80× parallel)</option>
+                    <option value="120" data-i18n="speed.max">Maximum (120× parallel)</option>
+                    <option value="16" data-i18n="speed.gentle">Gentle (16× parallel)</option>
                   </select>
                 </label>
 
                 <label class="field">
-                  <span data-setting-tip="pagespeed">PageSpeed</span>
+                  <span data-setting-tip="pagespeed" data-i18n="welcome.pagespeed">PageSpeed</span>
                   <select id="quickPageSpeedMode">
-                    <option value="sample-5">Sample 5 (schnell)</option>
-                    <option value="sample-10" selected>Sample 10 (Standard)</option>
-                    <option value="sample-20">Sample 20 (mehr Details)</option>
-                    <option value="all">Jede Seite (langsam)</option>
+                    <option value="sample-5" data-i18n="ps.sample5">Sample 5 (fast)</option>
+                    <option value="sample-10" selected data-i18n="ps.sample10">Sample 10 (default)</option>
+                    <option value="sample-20" data-i18n="ps.sample20">Sample 20 (more detail)</option>
+                    <option value="all" data-i18n="ps.all">Every page (slow)</option>
                   </select>
                 </label>
               </div>
 
               <div class="quick-footer-row">
                 <div class="quick-toggles">
-                  <label class="check-label"><input type="checkbox" id="quickUseSitemap" checked /> Sitemap auslesen</label>
-                  <label class="check-label"><input type="checkbox" id="quickFollowLinks" checked /> Internen Links folgen</label>
+                  <label class="check-label"><input type="checkbox" id="quickUseSitemap" checked /> <span data-i18n="welcome.useSitemap">Read sitemap</span></label>
+                  <label class="check-label"><input type="checkbox" id="quickFollowLinks" checked /> <span data-i18n="welcome.followLinks">Follow internal links</span></label>
                 </div>
 
                 <div class="auth-stack">
                   <details class="auth-details-inline">
-                    <summary>Staging / Passwortschutz (Basic Auth) <span data-setting-tip="basicAuth"></span></summary>
+                    <summary data-i18n="welcome.basicAuth">Staging / password protection (Basic Auth) <span data-setting-tip="basicAuth"></span></summary>
                     <div class="auth-grid">
                       <label class="field">
-                        <span>Benutzername</span>
+                        <span data-i18n="welcome.username">Username</span>
                         <input type="text" id="quickAuthUser" autocomplete="off" placeholder="staging" />
                       </label>
                       <label class="field">
-                        <span>Passwort</span>
+                        <span data-i18n="welcome.password">Password</span>
                         <input type="password" id="quickAuthPass" autocomplete="off" placeholder="••••••••" />
                       </label>
                     </div>
                   </details>
                   <details class="auth-details-inline" id="quickSessionDetails">
-                    <summary>Login / Session <span data-setting-tip="session"></span> <span class="session-pill hidden" id="quickSessionPill">Eingeloggt</span></summary>
+                    <summary data-i18n="welcome.session">Login / Session <span data-setting-tip="session"></span> <span class="session-pill hidden" id="quickSessionPill" data-i18n="welcome.loggedIn">Signed in</span></summary>
                     <div class="session-panel">
                       <label class="field">
-                        <span>Login-URL</span>
-                        <input type="text" id="quickSessionLoginUrl" autocomplete="off" placeholder="https://deine-seite.de/login" />
+                        <span data-i18n="welcome.loginUrl">Login URL</span>
+                        <input type="text" id="quickSessionLoginUrl" autocomplete="off" placeholder="https://yoursite.com/login" />
                       </label>
                       <div class="auth-grid">
                         <label class="field">
-                          <span>Account</span>
-                          <input type="text" id="quickSessionUser" autocomplete="off" placeholder="user@firma.de" />
+                          <span data-i18n="welcome.account">Account</span>
+                          <input type="text" id="quickSessionUser" autocomplete="off" placeholder="user@company.com" />
                         </label>
                         <label class="field">
-                          <span>Passwort</span>
+                          <span data-i18n="welcome.password">Password</span>
                           <div class="password-wrap">
                             <input type="password" id="quickSessionPass" autocomplete="off" placeholder="••••••••" />
-                            <button type="button" class="password-toggle" data-toggle-password="quickSessionPass" aria-label="Passwort anzeigen" title="Passwort anzeigen">
+                            <button type="button" class="password-toggle" data-toggle-password="quickSessionPass" data-i18n-aria="password.show" data-i18n-title="password.show" aria-label="Show password" title="Show password">
                               <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                               <svg class="eye-off hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                             </button>
@@ -267,8 +288,8 @@
                         </label>
                       </div>
                       <div class="session-actions">
-                        <button type="button" class="btn btn-primary btn-xs" id="btnQuickSessionStart">Session starten</button>
-                        <button type="button" class="btn btn-outline btn-xs hidden" id="btnQuickSessionClear">Session beenden</button>
+                        <button type="button" class="btn btn-primary btn-xs" id="btnQuickSessionStart" data-i18n="welcome.sessionStart">Start session</button>
+                        <button type="button" class="btn btn-outline btn-xs hidden" id="btnQuickSessionClear" data-i18n="welcome.sessionEnd">End session</button>
                         <span class="muted small" id="quickSessionStatus"></span>
                       </div>
                     </div>
@@ -280,8 +301,8 @@
 
           <div class="recent-crawls-box hidden" id="recentCrawlsBox">
             <div class="recent-header">
-              <h3>Gespeicherte Crawls</h3>
-              <span class="muted small">Klicke zum Öffnen in der Tabelle</span>
+              <h3 data-i18n="welcome.savedCrawls">Saved crawls</h3>
+              <span class="muted small" data-i18n="welcome.savedHint">Click to open in the table</span>
             </div>
             <div id="recentCrawlsList" class="recent-crawls-list"></div>
           </div>
@@ -296,24 +317,24 @@
             <thead id="pagesTableHead"></thead>
             <tbody id="pagesTableBody"></tbody>
           </table>
-          <div class="empty-table hidden" id="emptyPagesState">Keine Seiten passen zu den aktuellen Filtern.</div>
+          <div class="empty-table hidden" id="emptyPagesState" data-i18n="empty.pages">Keine Seiten passen zu den aktuellen Filtern.</div>
         </div>
 
         <footer class="pagination-bar" id="paginationBar">
           <div class="pagination-left">
             <span id="paginationInfo" class="tabular">0 von 0 Seiten</span>
-            <select id="pageSizeSelect" title="Einträge pro Seite">
-              <option value="25">25 / Seite</option>
-              <option value="50" selected>50 / Seite</option>
-              <option value="100">100 / Seite</option>
-              <option value="250">250 / Seite</option>
-              <option value="500">500 / Seite</option>
+            <select id="pageSizeSelect" data-i18n-title="pagination.pageSizeTitle" title="Einträge pro Seite">
+              <option value="25" data-per-page="25">25 / Seite</option>
+              <option value="50" selected data-per-page="50">50 / Seite</option>
+              <option value="100" data-per-page="100">100 / Seite</option>
+              <option value="250" data-per-page="250">250 / Seite</option>
+              <option value="500" data-per-page="500">500 / Seite</option>
             </select>
           </div>
           <div class="pagination-right">
-            <button class="btn btn-outline btn-xs" id="btnPrevPage">&lt; Zurück</button>
+            <button class="btn btn-outline btn-xs" id="btnPrevPage" data-i18n="pagination.prev">&lt; Zurück</button>
             <span id="paginationPageLabel" class="tabular">Seite 1 / 1</span>
-            <button class="btn btn-outline btn-xs" id="btnNextPage">Weiter &gt;</button>
+            <button class="btn btn-outline btn-xs" id="btnNextPage" data-i18n="pagination.next">Weiter &gt;</button>
           </div>
         </footer>
       </section>
@@ -324,14 +345,14 @@
           <div class="audit-top-bar card">
             <div class="card-header-row">
               <div>
-                <h2>Automatische Website-Auswertung (SEO · AEO / KI · Hygiene · Speed · Mobile · WCAG 2.2)</h2>
-                <p class="muted" id="auditSubtitle">Jede Seite wird automatisch mit 0–100 Punkten und konkreten Begründungen bewertet.</p>
+                <h2 data-i18n="audit.title">Automatische Website-Auswertung (SEO · AEO / KI · Hygiene · Speed · Mobile · WCAG 2.2)</h2>
+                <p class="muted" id="auditSubtitle" data-i18n="audit.subtitle">Jede Seite wird automatisch mit 0–100 Punkten und konkreten Begründungen bewertet.</p>
               </div>
               <div class="toolbar-actions">
-                <button class="btn btn-primary btn-xs" id="btnOpenHtmlReport">HTML / PDF Report öffnen</button>
-                <button class="btn btn-outline btn-xs" id="btnDownloadHtmlReport">HTML herunterladen</button>
-                <button class="btn btn-excel btn-xs" id="btnExportAuditXlsx">Audit Excel (.xlsx)</button>
-                <button class="btn btn-outline btn-xs" id="btnExportAuditCsv">Audit CSV</button>
+                <button class="btn btn-primary btn-xs" id="btnOpenHtmlReport" data-i18n="audit.htmlOpen">HTML / PDF Report öffnen</button>
+                <button class="btn btn-outline btn-xs" id="btnDownloadHtmlReport" data-i18n="audit.htmlDl">HTML herunterladen</button>
+                <button class="btn btn-excel btn-xs" id="btnExportAuditXlsx" data-i18n="audit.excel">Audit Excel (.xlsx)</button>
+                <button class="btn btn-outline btn-xs" id="btnExportAuditCsv" data-i18n="audit.csv">Audit CSV</button>
               </div>
             </div>
 
@@ -341,18 +362,18 @@
           <div class="card" style="margin-top: 16px;">
             <div class="card-header-row" style="margin-bottom: 10px;">
               <div>
-                <h2>Priorisierte Handlungsempfehlungen</h2>
-                <p class="muted">Die wichtigsten SEO-, AEO-, Hygiene-, Speed-, Mobile- und WCAG 2.2-Hebel nach Auswirkung sortiert.</p>
+                <h2 data-i18n="audit.actionsTitle">Priorisierte Handlungsempfehlungen</h2>
+                <p class="muted" data-i18n="audit.actionsDesc">Die wichtigsten SEO-, AEO-, Hygiene-, Speed-, Mobile- und WCAG 2.2-Hebel nach Auswirkung sortiert.</p>
               </div>
             </div>
             <div class="table-container">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>PRIORITÄT</th>
-                    <th>BEREICH</th>
-                    <th>PROBLEM &amp; BEGRÜNDUNG</th>
-                    <th class="num">BETROFFEN</th>
+                    <th data-i18n="audit.thPriority">PRIORITÄT</th>
+                    <th data-i18n="audit.thArea">BEREICH</th>
+                    <th data-i18n="audit.thProblem">PROBLEM &amp; BEGRÜNDUNG</th>
+                    <th class="num" data-i18n="audit.thAffected">BETROFFEN</th>
                   </tr>
                 </thead>
                 <tbody id="auditTopIssuesBody"></tbody>
@@ -363,23 +384,23 @@
           <div class="card" style="margin-top: 16px;">
             <div class="card-header-row" style="margin-bottom: 10px;">
               <div>
-              <h2>Seiten mit größtem Optimierungspotenzial (Top 20 schwächste Seiten)</h2>
-              <p class="muted">Klicke auf eine Seite, um alle Abzüge &amp; Begründungen im Detail zu sehen. Kategorien: SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2.</p>
+              <h2 data-i18n="audit.weakTitle">Seiten mit größtem Optimierungspotenzial (Top 20 schwächste Seiten)</h2>
+              <p class="muted" data-i18n="audit.weakDesc">Klicke auf eine Seite, um alle Abzüge &amp; Begründungen im Detail zu sehen. Kategorien: SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2.</p>
               </div>
             </div>
             <div class="table-container">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>PFAD</th>
-                    <th class="num">SCORE</th>
-                    <th class="num">SEO</th>
-                    <th class="num">AEO</th>
-                    <th class="num">HYGIENE</th>
-                    <th class="num">SPEED</th>
-                    <th class="num">MOBILE</th>
-                    <th class="num">WCAG 2.2</th>
-                    <th>HAUPT-BEGRÜNDUNG</th>
+                    <th data-i18n="audit.weak.th.path">PFAD</th>
+                    <th class="num" data-i18n="audit.weak.th.score">SCORE</th>
+                    <th class="num" data-i18n="audit.weak.th.seo">SEO</th>
+                    <th class="num" data-i18n="audit.weak.th.aeo">AEO</th>
+                    <th class="num" data-i18n="audit.weak.th.hygiene">HYGIENE</th>
+                    <th class="num" data-i18n="audit.weak.th.speed">SPEED</th>
+                    <th class="num" data-i18n="audit.weak.th.mobile">MOBILE</th>
+                    <th class="num" data-i18n="audit.weak.th.wcag">WCAG 2.2</th>
+                    <th data-i18n="audit.weak.th.mainReason">HAUPT-BEGRÜNDUNG</th>
                   </tr>
                 </thead>
                 <tbody id="auditWeakestPagesBody"></tbody>
@@ -396,10 +417,10 @@
           <div class="toolbar-row">
             <div class="inline-filter-pills" id="headingFilterPills"></div>
             <div class="toolbar-actions">
-              <input type="text" id="headingSearchInput" class="toolbar-search" placeholder="In H-Überschriften oder Pfaden suchen…" />
-              <button class="btn btn-outline btn-xs" id="btnToggleAllHeadings">Alle aufklappen</button>
-              <button class="btn btn-outline btn-xs" id="btnExportHeadingsCsv">H-Struktur CSV</button>
-              <button class="btn btn-excel btn-xs" id="btnExportHeadingsXlsx">H-Struktur Excel</button>
+              <input type="text" id="headingSearchInput" class="toolbar-search" data-i18n-placeholder="headings.searchPlaceholder" placeholder="In H-Überschriften oder Pfaden suchen…" />
+              <button class="btn btn-outline btn-xs" id="btnToggleAllHeadings" data-i18n="headings.expandAll">Alle aufklappen</button>
+              <button class="btn btn-outline btn-xs" id="btnExportHeadingsCsv" data-i18n="headings.exportCsv">H-Struktur CSV</button>
+              <button class="btn btn-excel btn-xs" id="btnExportHeadingsXlsx" data-i18n="headings.exportXlsx">H-Struktur Excel</button>
             </div>
           </div>
         </div>
@@ -411,23 +432,23 @@
         <div class="section-toolbar">
           <div class="toolbar-row">
             <div>
-              <h2>Link Check (Interne &amp; Externe Links)</h2>
-              <p class="muted" id="linkCheckSubtitle">Prüfe alle auf der Website gefundenen Links auf 404, Timeouts oder Serverfehler.</p>
+              <h2 data-i18n="links.viewTitle">Link Check (Interne &amp; Externe Links)</h2>
+              <p class="muted" id="linkCheckSubtitle" data-i18n="links.viewSubtitle">Prüfe alle auf der Website gefundenen Links auf 404, Timeouts oder Serverfehler.</p>
             </div>
             <div class="toolbar-actions">
               <select id="linkCheckScope" class="select-sm">
-                <option value="all">Alle Links prüfen</option>
-                <option value="external">Nur externe Links</option>
-                <option value="internal">Nur interne Links</option>
+                <option value="all" data-i18n="links.scope.all">Alle Links prüfen</option>
+                <option value="external" data-i18n="links.scope.external">Nur externe Links</option>
+                <option value="internal" data-i18n="links.scope.internal">Nur interne Links</option>
               </select>
-              <button class="btn btn-primary btn-xs" id="btnRunLinkCheck">Link-Check starten</button>
-              <button class="btn btn-outline btn-xs" id="btnExportLinksCsv">Links CSV</button>
-              <button class="btn btn-excel btn-xs" id="btnExportLinksXlsx">Links Excel</button>
+              <button class="btn btn-primary btn-xs" id="btnRunLinkCheck" data-i18n="links.run">Link-Check starten</button>
+              <button class="btn btn-outline btn-xs" id="btnExportLinksCsv" data-i18n="links.exportCsv">Links CSV</button>
+              <button class="btn btn-excel btn-xs" id="btnExportLinksXlsx" data-i18n="links.exportXlsx">Links Excel</button>
             </div>
           </div>
           <div class="job-progress hidden" id="linkCheckProgress" aria-live="polite">
             <div class="job-progress-meta">
-              <strong id="linkCheckPhase">Prüfe Links…</strong>
+              <strong id="linkCheckPhase" data-i18n="links.phase">Prüfe Links…</strong>
               <span class="job-progress-count" id="linkCheckMeta"></span>
             </div>
             <div class="progress-bar-wrap job-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="linkCheckBar">
@@ -436,24 +457,24 @@
           </div>
           <div class="toolbar-row" style="margin-top: 12px;">
             <div class="inline-filter-pills" id="linkFilterPills"></div>
-            <input type="text" id="linkSearchInput" class="toolbar-search" placeholder="Ziel-URL, Linktext oder Quellseite filtern…" />
+            <input type="text" id="linkSearchInput" class="toolbar-search" data-i18n-placeholder="links.searchPlaceholder" placeholder="Ziel-URL, Linktext oder Quellseite filtern…" />
           </div>
         </div>
         <div class="table-container">
           <table class="data-table">
             <thead>
               <tr>
-                <th>STATUS</th>
-                <th>TYP</th>
-                <th>ZIEL-URL</th>
-                <th>LINKTEXT</th>
-                <th>GEFUNDEN AUF</th>
-                <th class="num">ZEIT</th>
+                <th data-i18n="links.th.status">STATUS</th>
+                <th data-i18n="links.th.type">TYP</th>
+                <th data-i18n="links.th.target">ZIEL-URL</th>
+                <th data-i18n="links.th.text">LINKTEXT</th>
+                <th data-i18n="links.th.foundOn">GEFUNDEN AUF</th>
+                <th class="num" data-i18n="links.th.time">ZEIT</th>
               </tr>
             </thead>
             <tbody id="linksTableBody"></tbody>
           </table>
-          <div class="empty-table hidden" id="emptyLinksState">Noch kein Link-Check durchgeführt. Klicke oben auf „Link-Check starten“.</div>
+          <div class="empty-table hidden" id="emptyLinksState" data-i18n="links.empty">Noch kein Link-Check durchgeführt. Klicke oben auf „Link-Check starten“.</div>
         </div>
       </section>
 
@@ -463,31 +484,31 @@
           <div class="card">
             <div class="card-header-row">
               <div>
-                <h2>Relaunch Redirect-Tester (Alte URLs / CSV prüfen)</h2>
-                <p class="muted">Prüfe alte URLs nach dem Relaunch auf saubere 301-Weiterleitungen, Redirect-Ketten oder 404-Seiten.</p>
+                <h2 data-i18n="redirects.title">Relaunch Redirect-Tester (Alte URLs / CSV prüfen)</h2>
+                <p class="muted" data-i18n="redirects.subtitle">Prüfe alte URLs nach dem Relaunch auf saubere 301-Weiterleitungen, Redirect-Ketten oder 404-Seiten.</p>
               </div>
               <div class="toolbar-actions">
                 <label class="btn btn-outline btn-xs file-btn">
-                  CSV / Excel / PDF / TXT
+                  <span data-i18n="file.uploadLabel">CSV / Excel / PDF / TXT</span>
                   <input type="file" id="redirectCsvFile" accept=".csv,.txt,.xlsx,.xls,.pdf,text/csv,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
                 </label>
-                <button class="btn btn-outline btn-xs" id="btnExportRedirectsCsv">Redirects CSV</button>
-                <button class="btn btn-excel btn-xs" id="btnExportRedirectsXlsx">Redirects Excel</button>
+                <button class="btn btn-outline btn-xs" id="btnExportRedirectsCsv" data-i18n="redirects.exportCsv">Redirects CSV</button>
+                <button class="btn btn-excel btn-xs" id="btnExportRedirectsXlsx" data-i18n="redirects.exportXlsx">Redirects Excel</button>
               </div>
             </div>
 
             <div class="redirect-input-grid">
               <div class="field">
-                <span>Alte URLs einfügen (eine pro Zeile – optional mit erwartetem Ziel getrennt durch <code>;</code> oder <code>,</code>)</span>
-                <textarea id="redirectUrlsInput" rows="5" placeholder="/alte-seite&#10;/alter-blog-artikel;/neuer-artikel&#10;https://deine-seite.de/noch-eine-url"></textarea>
+                <span data-i18n="redirects.urlsLabel">Alte URLs einfügen (eine pro Zeile – optional mit erwartetem Ziel getrennt durch ; oder ,)</span>
+                <textarea id="redirectUrlsInput" rows="5" data-i18n-placeholder="redirects.urlsPlaceholder" placeholder="/alte-seite&#10;/alter-blog-artikel;/neuer-artikel&#10;https://deine-seite.de/noch-eine-url"></textarea>
               </div>
               <div class="field">
-                <span>Oder alte Sitemap-URL automatisch laden</span>
-                <input type="text" id="oldSitemapUrlInput" placeholder="https://alt.deine-seite.de/sitemap.xml" />
-                <button class="btn btn-primary" id="btnRunRedirectCheck" style="margin-top: 10px;">Redirects jetzt prüfen</button>
+                <span data-i18n="redirects.sitemapLabel">Oder alte Sitemap-URL automatisch laden</span>
+                <input type="text" id="oldSitemapUrlInput" data-i18n-placeholder="redirects.sitemapPlaceholder" placeholder="https://alt.deine-seite.de/sitemap.xml" />
+                <button class="btn btn-primary" id="btnRunRedirectCheck" style="margin-top: 10px;" data-i18n="redirects.run">Redirects jetzt prüfen</button>
                 <div class="job-progress hidden" id="redirectCheckProgress" aria-live="polite" style="margin-top: 10px;">
                   <div class="job-progress-meta">
-                    <strong id="redirectCheckPhase">Prüfe Weiterleitungen…</strong>
+                    <strong id="redirectCheckPhase" data-i18n="redirects.phase">Prüfe Weiterleitungen…</strong>
                     <span class="job-progress-count" id="redirectCheckMeta"></span>
                   </div>
                   <div class="progress-bar-wrap job-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="redirectCheckBar">
@@ -500,42 +521,42 @@
 
             <div class="toolbar-row" style="margin-top: 14px;">
               <div class="inline-filter-pills" id="redirectFilterPills"></div>
-              <input type="text" id="redirectSearchInput" class="toolbar-search" placeholder="Alte URL oder Ziel-URL suchen…" />
+              <input type="text" id="redirectSearchInput" class="toolbar-search" data-i18n-placeholder="redirects.searchPlaceholder" placeholder="Alte URL oder Ziel-URL suchen…" />
             </div>
 
             <div class="table-container" style="margin-top: 10px;">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>ERGEBNIS</th>
-                    <th>ALTE URL</th>
-                    <th>STATUS-KETTE</th>
-                    <th>FINAL-ZIEL</th>
-                    <th>ERWARTETES ZIEL</th>
-                    <th class="num">HOPS</th>
+                    <th data-i18n="redirects.th.result">ERGEBNIS</th>
+                    <th data-i18n="redirects.th.oldUrl">ALTE URL</th>
+                    <th data-i18n="redirects.th.chain">STATUS-KETTE</th>
+                    <th data-i18n="redirects.th.final">FINAL-ZIEL</th>
+                    <th data-i18n="redirects.th.expected">ERWARTETES ZIEL</th>
+                    <th class="num" data-i18n="redirects.th.hops">HOPS</th>
                   </tr>
                 </thead>
                 <tbody id="redirectChecksTableBody"></tbody>
               </table>
-              <div class="empty-table hidden" id="emptyRedirectChecksState">Noch keine alten URLs geprüft.</div>
+              <div class="empty-table hidden" id="emptyRedirectChecksState" data-i18n="redirects.empty">Noch keine alten URLs geprüft.</div>
             </div>
           </div>
 
           <div class="card" style="margin-top: 18px;">
-            <h2>Im Crawl gefundene Redirects (<span id="crawlRedirectsCount">0</span>)</h2>
+            <h2><span data-i18n="redirects.crawlTitle">Im Crawl gefundene Redirects</span> (<span id="crawlRedirectsCount">0</span>)</h2>
             <div class="table-container" style="margin-top: 10px;">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>STATUS</th>
-                    <th>URSPRUNGS-PFAD</th>
-                    <th>ZIEL-URL</th>
-                    <th>KETTE</th>
+                    <th data-i18n="redirects.th.status">STATUS</th>
+                    <th data-i18n="redirects.th.originPath">URSPRUNGS-PFAD</th>
+                    <th data-i18n="redirects.th.targetUrl">ZIEL-URL</th>
+                    <th data-i18n="redirects.th.redirectChain">KETTE</th>
                   </tr>
                 </thead>
                 <tbody id="crawlRedirectsTableBody"></tbody>
               </table>
-              <div class="empty-table hidden" id="emptyCrawlRedirectsState">Keine Redirects im aktuellen Crawl gefunden.</div>
+              <div class="empty-table hidden" id="emptyCrawlRedirectsState" data-i18n="redirects.emptyCrawl">Keine Redirects im aktuellen Crawl gefunden.</div>
             </div>
           </div>
         </div>
@@ -547,32 +568,32 @@
           <div class="card">
             <div class="card-header-row">
               <div>
-                <h2>Erkannte Tracking-Badges</h2>
-                <p class="muted">Abdeckung deiner Tracking- &amp; Consent-Tools über alle gecrawlten HTML-Seiten.</p>
+                <h2 data-i18n="scripts.title">Erkannte Tracking-Badges</h2>
+                <p class="muted" data-i18n="scripts.subtitle">Abdeckung deiner Tracking- &amp; Consent-Tools über alle gecrawlten HTML-Seiten.</p>
               </div>
-              <button class="btn btn-outline btn-xs" id="btnOpenSettingsFromScripts">⚙ Tracking-Regeln bearbeiten</button>
+              <button class="btn btn-outline btn-xs" id="btnOpenSettingsFromScripts" data-i18n="scripts.editRules">⚙ Tracking-Regeln bearbeiten</button>
             </div>
             <div class="tracker-cards-grid" id="trackerCardsGrid"></div>
           </div>
 
           <div class="card" style="margin-top: 18px;">
             <div class="card-header-row">
-              <h2>Alle externen Scripts (<span id="externalScriptsTotal">0</span>)</h2>
-              <input type="text" id="scriptSearchInput" class="toolbar-search" placeholder="Script-URL oder Domain filtern…" />
+              <h2><span data-i18n="scripts.externalTitle">Alle externen Scripts</span> (<span id="externalScriptsTotal">0</span>)</h2>
+              <input type="text" id="scriptSearchInput" class="toolbar-search" data-i18n-placeholder="scripts.searchPlaceholder" placeholder="Script-URL oder Domain filtern…" />
             </div>
             <div class="table-container" style="margin-top: 10px;">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>SCRIPT URL</th>
-                    <th>HOST</th>
-                    <th class="num">SEITEN</th>
-                    <th>BEISPIEL-SEITEN</th>
+                    <th data-i18n="scripts.th.url">SCRIPT URL</th>
+                    <th data-i18n="scripts.th.host">HOST</th>
+                    <th class="num" data-i18n="scripts.th.pages">SEITEN</th>
+                    <th data-i18n="scripts.th.examples">BEISPIEL-SEITEN</th>
                   </tr>
                 </thead>
                 <tbody id="scriptsTableBody"></tbody>
               </table>
-              <div class="empty-table hidden" id="emptyScriptsState">Keine externen Scripts gefunden.</div>
+              <div class="empty-table hidden" id="emptyScriptsState" data-i18n="scripts.empty">Keine externen Scripts gefunden.</div>
             </div>
           </div>
         </div>
@@ -586,19 +607,19 @@
     <div class="drawer-header">
       <div class="drawer-title-wrap">
         <div class="drawer-badges" id="drawerStatusBadges"></div>
-        <h2 id="drawerTitle">Seitendetails</h2>
+        <h2 id="drawerTitle" data-i18n="drawer.titleDefault">Seitendetails</h2>
         <a id="drawerUrlLink" href="#" target="_blank" rel="noopener noreferrer" class="drawer-url"></a>
       </div>
-      <button class="btn-close" id="btnCloseDrawer" title="Schließen" aria-label="Seitendetails schließen">×</button>
+      <button class="btn-close" id="btnCloseDrawer" data-i18n-title="drawer.closeTitle" data-i18n-aria="drawer.closeAria" title="Schließen" aria-label="Seitendetails schließen">×</button>
     </div>
 
-    <div class="drawer-tabs" id="drawerTabs" role="tablist" aria-label="Seitendetails">
-      <button type="button" class="drawer-tab active" data-dtab="headings" role="tab" aria-selected="true" aria-controls="drawerBody">H-Struktur</button>
-      <button type="button" class="drawer-tab" data-dtab="audit" role="tab" aria-selected="false" aria-controls="drawerBody">Score &amp; Begründung</button>
-      <button type="button" class="drawer-tab" data-dtab="seo" role="tab" aria-selected="false" aria-controls="drawerBody">SEO &amp; Meta</button>
-      <button type="button" class="drawer-tab" data-dtab="schema" role="tab" aria-selected="false" aria-controls="drawerBody">Schema &amp; Tracking</button>
-      <button type="button" class="drawer-tab" data-dtab="links" role="tab" aria-selected="false" aria-controls="drawerBody">Links &amp; Redirects</button>
-      <button type="button" class="drawer-tab" data-dtab="note" role="tab" aria-selected="false" aria-controls="drawerBody">Notiz</button>
+    <div class="drawer-tabs" id="drawerTabs" role="tablist" data-i18n-aria="drawer.tabsAria" aria-label="Seitendetails">
+      <button type="button" class="drawer-tab active" data-dtab="headings" role="tab" aria-selected="true" aria-controls="drawerBody" data-i18n="drawer.tab.headings">H-Struktur</button>
+      <button type="button" class="drawer-tab" data-dtab="audit" role="tab" aria-selected="false" aria-controls="drawerBody" data-i18n="drawer.tab.audit">Score &amp; Begründung</button>
+      <button type="button" class="drawer-tab" data-dtab="seo" role="tab" aria-selected="false" aria-controls="drawerBody" data-i18n="drawer.tab.seo">SEO &amp; Meta</button>
+      <button type="button" class="drawer-tab" data-dtab="schema" role="tab" aria-selected="false" aria-controls="drawerBody" data-i18n="drawer.tab.schema">Schema &amp; Tracking</button>
+      <button type="button" class="drawer-tab" data-dtab="links" role="tab" aria-selected="false" aria-controls="drawerBody" data-i18n="drawer.tab.links">Links &amp; Redirects</button>
+      <button type="button" class="drawer-tab" data-dtab="note" role="tab" aria-selected="false" aria-controls="drawerBody" data-i18n="drawer.tab.note">Notiz</button>
     </div>
 
     <div class="drawer-body" id="drawerBody" role="tabpanel"></div>
@@ -608,106 +629,106 @@
   <div class="modal-backdrop hidden" id="newCrawlModal">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Crawl-Optionen &amp; Starten</h2>
-        <button class="btn-close" data-close-modal="newCrawlModal">×</button>
+        <h2 data-i18n="modal.crawlOptionsTitle">Crawl-Optionen &amp; Starten</h2>
+        <button class="btn-close" data-close-modal="newCrawlModal" data-i18n-aria="modal.close" aria-label="Close">×</button>
       </div>
       <form id="modalCrawlForm" class="modal-body">
         <label class="field">
-          <span>Website-URL</span>
-          <input type="text" id="modalUrlInput" placeholder="https://deine-website.de" required />
+          <span data-i18n="modal.url">Website URL</span>
+          <input type="text" id="modalUrlInput" data-i18n-placeholder="modal.urlPlaceholder" placeholder="https://yoursite.com" required />
         </label>
 
         <div class="modal-grid-2">
           <label class="field">
-            <span data-setting-tip="mode">Crawl-Modus</span>
+            <span data-setting-tip="mode" data-i18n="welcome.mode">Crawl mode</span>
             <select id="modalMode">
-              <option value="site">Ganze Website (alle URLs finden)</option>
-              <option value="path">Dieser Pfad + Unterseiten</option>
-              <option value="single">Nur diese eine URL</option>
+              <option value="site" data-i18n="mode.site">Entire website (all URLs)</option>
+              <option value="path" data-i18n="mode.path">This path + subpages</option>
+              <option value="single" data-i18n="mode.single">This URL only</option>
             </select>
           </label>
           <label class="field">
-            <span data-setting-tip="rendering">Rendering</span>
+            <span data-setting-tip="rendering" data-i18n="welcome.rendering">Rendering</span>
             <select id="modalRenderMode">
-              <option value="auto">Auto (Schnell + JS-Fallback)</option>
-              <option value="fast">Schnell (nur HTML)</option>
-              <option value="js">Browser-Rendering (Chrome / SPA)</option>
+              <option value="auto" data-i18n="render.auto">Auto (fast + JS fallback)</option>
+              <option value="fast" data-i18n="render.fast">Fast (HTML only)</option>
+              <option value="js" data-i18n="render.js">Browser rendering (Chrome)</option>
             </select>
           </label>
         </div>
 
         <div class="modal-grid-2">
           <label class="field">
-            <span data-setting-tip="maxPages">Max. Seiten</span>
+            <span data-setting-tip="maxPages" data-i18n="welcome.maxPages">Max. pages</span>
             <select id="modalMaxPages">
-              <option value="0" selected>Alle (ohne Limit)</option>
-              <option value="100">100 Seiten</option>
-              <option value="500">500 Seiten</option>
-              <option value="1000">1.000 Seiten</option>
-              <option value="2500">2.500 Seiten</option>
-              <option value="5000">5.000 Seiten</option>
-              <option value="custom">Eigene Anzahl…</option>
+              <option value="0" selected data-i18n="max.all">All (no limit)</option>
+              <option value="100">100</option>
+              <option value="500">500</option>
+              <option value="1000">1,000</option>
+              <option value="2500">2,500</option>
+              <option value="5000">5,000</option>
+              <option value="custom" data-i18n="max.custom">Custom number…</option>
             </select>
-            <input type="number" id="modalMaxPagesCustom" class="hidden" value="1000" min="1" placeholder="Anzahl Seiten" style="margin-top:4px" />
+            <input type="number" id="modalMaxPagesCustom" class="hidden" value="1000" min="1" data-i18n-placeholder="welcome.pagesPlaceholder" placeholder="Pages" style="margin-top:4px" />
           </label>
           <label class="field">
-            <span data-setting-tip="speed">Geschwindigkeit</span>
+            <span data-setting-tip="speed" data-i18n="welcome.speed">Speed</span>
             <select id="modalConcurrency">
-              <option value="auto" selected>Auto (Automatisch max. Speed – Empfohlen)</option>
-              <option value="48">Turbo (48× parallel)</option>
-              <option value="80">Ultra (80× parallel – sehr schnell)</option>
-              <option value="120">Maximum (120× parallel – CDN/Staging)</option>
-              <option value="16">Schonend (16× parallel – kleine Server)</option>
+              <option value="auto" selected data-i18n="speed.auto">Auto (max speed)</option>
+              <option value="48" data-i18n="speed.turbo">Turbo (48× parallel)</option>
+              <option value="80" data-i18n="speed.ultra">Ultra (80× parallel)</option>
+              <option value="120" data-i18n="speed.max">Maximum (120× parallel)</option>
+              <option value="16" data-i18n="speed.gentle">Gentle (16× parallel)</option>
             </select>
           </label>
         </div>
 
         <div class="quick-toggles">
-          <label class="check-label"><input type="checkbox" id="modalUseSitemap" checked /> Sitemap auslesen</label>
-          <label class="check-label"><input type="checkbox" id="modalFollowLinks" checked /> Internen Links folgen</label>
+          <label class="check-label"><input type="checkbox" id="modalUseSitemap" checked /> <span data-i18n="welcome.useSitemap">Read sitemap</span></label>
+          <label class="check-label"><input type="checkbox" id="modalFollowLinks" checked /> <span data-i18n="welcome.followLinks">Follow internal links</span></label>
         </div>
 
         <label class="field">
-          <span data-setting-tip="pagespeed">PageSpeed</span>
+          <span data-setting-tip="pagespeed" data-i18n="welcome.pagespeed">PageSpeed</span>
           <select id="modalPageSpeedMode">
-            <option value="sample-5">Sample 5 (schnell)</option>
-            <option value="sample-10" selected>Sample 10 (Standard)</option>
-            <option value="sample-20">Sample 20 (mehr Details)</option>
-            <option value="all">Jede Seite (langsam)</option>
+            <option value="sample-5" data-i18n="ps.sample5">Sample 5 (fast)</option>
+            <option value="sample-10" selected data-i18n="ps.sample10">Sample 10 (default)</option>
+            <option value="sample-20" data-i18n="ps.sample20">Sample 20 (more detail)</option>
+            <option value="all" data-i18n="ps.all">Every page (slow)</option>
           </select>
         </label>
 
         <details class="auth-details">
-          <summary>Staging-Passwortschutz (HTTP Basic Auth) – optional <span data-setting-tip="basicAuth"></span></summary>
+          <summary data-i18n="welcome.basicAuth">Staging / password protection (Basic Auth) <span data-setting-tip="basicAuth"></span></summary>
           <div class="auth-grid">
             <label class="field">
-              <span>Benutzername</span>
+              <span data-i18n="welcome.username">Username</span>
               <input type="text" id="modalAuthUser" autocomplete="off" />
             </label>
             <label class="field">
-              <span>Passwort</span>
+              <span data-i18n="welcome.password">Password</span>
               <input type="password" id="modalAuthPass" autocomplete="off" />
             </label>
           </div>
         </details>
 
         <details class="auth-details" id="modalSessionDetails">
-          <summary>Login / Session <span data-setting-tip="session"></span> <span class="session-pill hidden" id="modalSessionPill">Eingeloggt</span></summary>
+          <summary data-i18n="welcome.session">Login / Session <span data-setting-tip="session"></span> <span class="session-pill hidden" id="modalSessionPill" data-i18n="welcome.loggedIn">Signed in</span></summary>
           <div class="session-panel">
             <label class="field">
-              <span>Login-URL</span>
-              <input type="text" id="modalSessionLoginUrl" autocomplete="off" placeholder="https://deine-seite.de/login" />
+              <span data-i18n="welcome.loginUrl">Login-URL</span>
+              <input type="text" id="modalSessionLoginUrl" autocomplete="off" data-i18n-placeholder="modal.loginPlaceholder" placeholder="https://deine-seite.de/login" />
             </label>
             <div class="auth-grid">
               <label class="field">
-                <span>Account</span>
+                <span data-i18n="welcome.account">Account</span>
                 <input type="text" id="modalSessionUser" autocomplete="off" placeholder="user@firma.de" />
               </label>
               <label class="field">
-                <span>Passwort</span>
+                <span data-i18n="welcome.password">Passwort</span>
                 <div class="password-wrap">
                   <input type="password" id="modalSessionPass" autocomplete="off" placeholder="••••••••" />
-                  <button type="button" class="password-toggle" data-toggle-password="modalSessionPass" aria-label="Passwort anzeigen" title="Passwort anzeigen">
+                  <button type="button" class="password-toggle" data-toggle-password="modalSessionPass" data-i18n-aria="password.show" data-i18n-title="password.show" aria-label="Passwort anzeigen" title="Passwort anzeigen">
                     <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     <svg class="eye-off hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                   </button>
@@ -715,16 +736,16 @@
               </label>
             </div>
             <div class="session-actions">
-              <button type="button" class="btn btn-primary btn-xs" id="btnModalSessionStart">Session starten</button>
-              <button type="button" class="btn btn-outline btn-xs hidden" id="btnModalSessionClear">Session beenden</button>
+              <button type="button" class="btn btn-primary btn-xs" id="btnModalSessionStart" data-i18n="welcome.sessionStart">Start session</button>
+              <button type="button" class="btn btn-outline btn-xs hidden" id="btnModalSessionClear" data-i18n="welcome.sessionEnd">End session</button>
               <span class="muted small" id="modalSessionStatus"></span>
             </div>
           </div>
         </details>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="newCrawlModal">Abbrechen</button>
-          <button type="submit" class="btn btn-primary">Crawl starten</button>
+          <button type="button" class="btn btn-outline" data-close-modal="newCrawlModal" data-i18n="modal.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="modal.start">Start crawl</button>
         </div>
       </form>
     </div>
@@ -734,22 +755,22 @@
   <div class="modal-backdrop hidden" id="settingsModal">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h2>Tracking-Badges &amp; Script-Regeln</h2>
-        <button class="btn-close" data-close-modal="settingsModal">×</button>
+        <h2 data-i18n="settings.title">Tracking-Badges &amp; Script-Regeln</h2>
+        <button class="btn-close" data-close-modal="settingsModal" data-i18n-aria="modal.close" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
-        <p class="muted" style="margin-bottom: 8px;">
-          Tracker werden <strong>automatisch</strong> erkannt — die Engine kennt über 1.600 Analytics-, Ads-, Consent-, Tag-Manager-, CRM- und Chat-Tools (Wappalyzer-Fingerprint-Datenbank) und zeigt diese mit Marken-Logo an.
+        <p class="muted" style="margin-bottom: 8px;" data-i18n="settings.intro1">
+          Tracker werden automatisch erkannt — die Engine kennt über 1.600 Analytics-, Ads-, Consent-, Tag-Manager-, CRM- und Chat-Tools (Wappalyzer-Fingerprint-Datenbank) und zeigt diese mit Marken-Logo an.
         </p>
-        <p class="muted" style="margin-bottom: 10px;">
-          Zusätzlich kannst du eigene Regeln definieren, die als Buchstaben-Badge (z. B. <code>B</code>, <code>G</code>, <code>M</code>) angezeigt werden:
+        <p class="muted" style="margin-bottom: 10px;" data-i18n="settings.intro2">
+          Zusätzlich kannst du eigene Regeln definieren, die als Buchstaben-Badge (z. B. B, G, M) angezeigt werden:
         </p>
         <div id="trackerRulesEditor" class="rules-editor"></div>
-        <button type="button" class="btn btn-outline btn-xs" id="btnAddTrackerRule" style="align-self:flex-start;margin-top:4px;">+ Neue Regel hinzufügen</button>
+        <button type="button" class="btn btn-outline btn-xs" id="btnAddTrackerRule" style="align-self:flex-start;margin-top:4px;" data-i18n="settings.addRule">+ Neue Regel hinzufügen</button>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline" data-close-modal="settingsModal">Schließen</button>
-        <button type="button" class="btn btn-primary" id="btnSaveSettings">Speichern</button>
+        <button type="button" class="btn btn-outline" data-close-modal="settingsModal" data-i18n="modal.close">Schließen</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSettings" data-i18n="settings.save">Speichern</button>
       </div>
     </div>
   </div>
@@ -758,34 +779,34 @@
   <div class="modal-backdrop hidden" id="ultraCheckModal">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Ultra Check</h2>
-        <button class="btn-close" data-close-modal="ultraCheckModal">×</button>
+        <h2 data-i18n="top.ultra">Ultra Check</h2>
+        <button class="btn-close" data-close-modal="ultraCheckModal" data-i18n-aria="modal.close" aria-label="Close">×</button>
       </div>
       <form id="ultraCheckForm" class="modal-form">
         <div class="modal-body">
-          <p class="muted">
+          <p class="muted" data-i18n="ultra.desc">
             Startet Crawl, Redirect-Check und danach automatisch den Link-Check. Vorhandene Redirect-Eingaben werden hier übernommen.
           </p>
 
           <div class="field">
             <span class="field-label-row">
-              <span>Alte URLs für Redirect-Check</span>
+              <span data-i18n="ultra.oldUrls">Alte URLs für Redirect-Check</span>
               <label class="btn btn-outline btn-xs file-btn">
-                CSV / Excel / PDF / TXT
+                <span data-i18n="file.uploadLabel">CSV / Excel / PDF / TXT</span>
                 <input type="file" id="ultraRedirectFile" accept=".csv,.txt,.xlsx,.xls,.pdf,text/csv,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
               </label>
             </span>
-            <textarea id="ultraRedirectUrlsInput" rows="5" placeholder="/alte-seite&#10;/alter-beitrag;/neuer-beitrag&#10;https://example.com/legacy-url"></textarea>
+            <textarea id="ultraRedirectUrlsInput" rows="5" data-i18n-placeholder="ultra.urlsPlaceholder" placeholder="/alte-seite&#10;/alter-beitrag;/neuer-beitrag&#10;https://example.com/legacy-url"></textarea>
           </div>
 
           <label class="field">
-            <span>Oder alte Sitemap-URL</span>
-            <input type="text" id="ultraOldSitemapUrlInput" placeholder="https://alt.deine-seite.de/sitemap.xml" />
+            <span data-i18n="ultra.oldSitemap">Oder alte Sitemap-URL</span>
+            <input type="text" id="ultraOldSitemapUrlInput" data-i18n-placeholder="ultra.oldSitemapPlaceholder" placeholder="https://alt.deine-seite.de/sitemap.xml" />
           </label>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="ultraCheckModal">Abbrechen</button>
-          <button type="submit" class="btn btn-primary">Ultra Check starten</button>
+          <button type="button" class="btn btn-outline" data-close-modal="ultraCheckModal" data-i18n="modal.cancel">Abbrechen</button>
+          <button type="submit" class="btn btn-primary" data-i18n="ultra.start">Ultra Check starten</button>
         </div>
       </form>
     </div>
@@ -794,6 +815,6 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast"></div>
 
-    <script type="module" src="/app.js?v=dark-tech-22"></script>
+    <script type="module" src="/app.js?v=dark-tech-26"></script>
 </body>
 </html>

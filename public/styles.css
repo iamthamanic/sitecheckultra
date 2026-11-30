@@ -110,6 +110,105 @@ body {
   flex-shrink: 0;
 }
 
+/* Language switcher — flag dropdown */
+.lang-switcher {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 60;
+}
+
+.lang-dd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 9px;
+  margin: 0;
+  border: 1px solid var(--border-strong, #333);
+  background: #0a0a0a;
+  color: #e8e8e8;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.lang-dd-btn:hover,
+.lang-switcher.is-open .lang-dd-btn {
+  border-color: #52a8ff;
+  background: #111;
+}
+
+.lang-dd-btn:focus-visible {
+  outline: 1px solid #52a8ff;
+  outline-offset: 1px;
+}
+
+.lang-flag {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.lang-dd-code {
+  min-width: 1.4em;
+}
+
+.lang-dd-chevron {
+  opacity: 0.65;
+  transition: transform 0.14s ease;
+}
+
+.lang-switcher.is-open .lang-dd-chevron {
+  transform: rotate(180deg);
+}
+
+.lang-dd-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 148px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #0a0a0a;
+  border: 1px solid var(--border-strong, #333);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.lang-dd-menu.hidden {
+  display: none;
+}
+
+.lang-dd-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  color: #cfcfcf;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lang-dd-option:hover,
+.lang-dd-option:focus {
+  background: rgba(82, 168, 255, 0.12);
+  color: #fff;
+  outline: none;
+}
+
+.lang-dd-option[aria-selected="true"] {
+  background: rgba(82, 168, 255, 0.22);
+  color: #fff;
+}
+
+.lang-dd-name {
+  white-space: nowrap;
+}
+
 /* Site Checker Brand Logo */
 .brand-logo-btn {
   display: inline-flex;
@@ -3801,6 +3900,9 @@ select:focus-visible,
   .brand-wordmark { font-size: 13px; }
   .topbar-left, .topbar-right { gap: 4px; }
   .crawl-switcher { max-width: 130px; }
+  .lang-dd-btn { padding: 0 6px 0 7px; gap: 4px; }
+  .lang-dd-code { font-size: 10px; }
+  .lang-dd-menu { min-width: 136px; }
   .welcome-panel { padding-inline: 12px; }
 }
 

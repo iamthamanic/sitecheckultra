@@ -1,4 +1,47 @@
 // Site Check Ultra Frontend Application
+import {
+  t,
+  initLanguage,
+  setLanguage,
+  getLanguage,
+  applyDomI18n
+} from './i18n.js';
+
+function colHeader(col) {
+  if (col.headerKey) return t(col.headerKey);
+  const slot = /^h(\d+)_(\d+)$/.exec(col.id);
+  if (slot) return t('col.slotH', { index: slot[2], level: slot[1] });
+  const lvl = /^h(\d+)$/.exec(col.id);
+  if (lvl) return `H${lvl[1]}`;
+  return col.header;
+}
+
+function colLabel(col) {
+  if (col.labelKey) return t(col.labelKey);
+  const slot = /^h(\d+)_(\d+)$/.exec(col.id);
+  if (slot) return t('col.slotH', { index: slot[2], level: slot[1] });
+  const lvl = /^h(\d+)$/.exec(col.id);
+  if (lvl) return t('col.allHLevel', { level: lvl[1] });
+  return col.label;
+}
+
+function colGroupTitle(col) {
+  if (col.groupKey === 'col.group.headings') {
+    return t('col.group.headingsRange', { max: getMaxHeadingLevelInCrawl() });
+  }
+  if (col.groupKey === 'col.group.headingSlots') return t('col.group.headingSlots');
+  if (col.groupKey) return t(col.groupKey);
+  return col.group;
+}
+
+function syncPageSizeOptions() {
+  const sel = $('pageSizeSelect');
+  if (!sel) return;
+  [...sel.options].forEach((opt) => {
+    opt.textContent = t('pagination.perPage', { n: opt.value });
+  });
+  sel.setAttribute('title', t('pagination.pageSizeTitle'));
+}
 
 // Only HTTP(S) assets are allowed in externally sourced branding images.
 function safeSiteAsset(url) {
@@ -115,16 +158,16 @@ const state = {
 };
 
 function crawlModeLabel(mode) {
-  if (mode === 'single') return 'Einzel-URL';
-  if (mode === 'path') return 'Pfad + Unterseiten';
-  return 'Ganze Website';
+  if (mode === 'single') return t('mode.single');
+  if (mode === 'path') return t('mode.path');
+  return t('mode.site');
 }
 
 function syncSessionUi() {
   const active = Boolean(state.sessionId);
   const label = state.sessionMeta?.domain
-    ? `Eingeloggt · ${state.sessionMeta.domain}`
-    : 'Eingeloggt';
+    ? t('session.pill', { domain: state.sessionMeta.domain })
+    : t('session.pillShort');
   for (const id of ['quickSessionPill', 'modalSessionPill']) {
     const el = $(id);
     if (!el) continue;
@@ -135,7 +178,7 @@ function syncSessionUi() {
     $(id)?.classList.toggle('hidden', !active);
   }
   const statusText = active
-    ? `Session aktiv (${state.sessionMeta?.cookieCount || '?'} Cookies)`
+    ? t('session.active', { n: state.sessionMeta?.cookieCount || '?' })
     : '';
   for (const id of ['quickSessionStatus', 'modalSessionStatus']) {
     const el = $(id);
@@ -166,8 +209,8 @@ function bindPasswordToggles(root = document) {
       if (!input) return;
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      btn.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
-      btn.title = show ? 'Passwort verbergen' : 'Passwort anzeigen';
+      btn.setAttribute('aria-label', show ? t('password.hide') : t('password.show'));
+      btn.setAttribute('title', show ? t('password.hide') : t('password.show'));
       btn.querySelector('.eye-open')?.classList.toggle('hidden', show);
       btn.querySelector('.eye-off')?.classList.toggle('hidden', !show);
     });
@@ -190,17 +233,17 @@ async function startSessionFromUi(prefix) {
   const basicPass = prefix === 'quick' ? $('quickAuthPass')?.value : $('modalAuthPass')?.value;
 
   if (!loginUrl) {
-    showToast('Bitte Login-URL angeben.');
+    showToast(t('session.needLoginUrl'));
     return;
   }
   if (!username || !password) {
-    showToast('Bitte Account und Passwort eingeben.');
+    showToast(t('session.needCredentials'));
     return;
   }
 
   if (statusEl) {
     statusEl.dataset.busy = '1';
-    statusEl.textContent = 'Logge ein…';
+    statusEl.textContent = t('session.loggingIn');
   }
   if (btn) btn.disabled = true;
   try {
@@ -219,10 +262,10 @@ async function startSessionFromUi(prefix) {
       cookieCount: data.cookieCount
     };
     syncSessionUi();
-    showToast(`Session gestartet für ${data.domain}`);
+    showToast(t('session.started', { domain: data.domain }));
   } catch (err) {
-    showToast(err.message || 'Login fehlgeschlagen.');
-    if (statusEl) statusEl.textContent = err.message || 'Login fehlgeschlagen.';
+    showToast(err.message || t('session.loginFailed'));
+    if (statusEl) statusEl.textContent = err.message || t('session.loginFailed');
   } finally {
     if (statusEl) delete statusEl.dataset.busy;
     if (btn) btn.disabled = false;
@@ -242,7 +285,7 @@ async function clearSessionFromUi() {
       /* ignore */
     }
   }
-  showToast('Session beendet.');
+  showToast(t('session.ended'));
 }
 
 const $ = (id) => document.getElementById(id);
@@ -257,47 +300,72 @@ function escapeHtml(str) {
 }
 
 /* Humanize crawl/network errors for the UI (mirrors lib/crawl-error.js for legacy crawls). */
+const ERR_LEGACY_TEXT = {
+  'DNS nicht auflösbar': 'err.dns',
+  'DNS vorübergehend nicht verfügbar': 'err.dnsTemporary',
+  'Verbindung abgelehnt': 'err.connectionRefused',
+  'Verbindung zurückgesetzt': 'err.connectionReset',
+  'Verbindungs-Timeout': 'err.connectionTimeout',
+  'Host nicht erreichbar': 'err.hostUnreachable',
+  'SSL-Zertifikat ungültig': 'err.ssl',
+  'Zu viele Redirects': 'err.tooManyRedirects',
+  'Netzwerkfehler': 'err.network',
+  'Kein HTML': 'err.noHtml',
+  'Timeout': 'err.timeout',
+  'Verbindungsfehler': 'err.connection',
+};
+
 function humanizeCrawlErrorMessage(raw) {
   if (raw == null || raw === '') return null;
   const msg = String(raw).trim();
   if (!msg) return null;
-  if (/^(Timeout nach \d+s|DNS nicht auflösbar|SSL-Zertifikat ungültig|Verbindung abgelehnt|Zu viele Redirects|Kein HTML|Durch robots\.txt|HTTP \d{3}\b)/i.test(msg)) {
-    return msg;
+  if (ERR_LEGACY_TEXT[msg]) return t(ERR_LEGACY_TEXT[msg]);
+  const timeoutMatch = /^Timeout nach (\d+)s$/i.exec(msg);
+  if (timeoutMatch) return t('err.timeoutAfter', { n: timeoutMatch[1] });
+  if (/^Durch robots\.txt blockiert/i.test(msg)) {
+    const ruleMatch = /Disallow (.+)$/.exec(msg);
+    return ruleMatch ? t('err.robotsDisallow', { rule: ruleMatch[1] }) : t('err.robotsBlocked');
   }
+  if (/^Kein HTML \(content-type:/i.test(msg)) {
+    const typeMatch = /content-type:\s*([^)]+)\)/i.exec(msg);
+    return t('err.noHtmlContentType', { type: (typeMatch?.[1] || '').trim() || '?' });
+  }
+  if (/^HTTP 401\b/i.test(msg)) return t('err.http401');
+  if (/^HTTP 403\b/i.test(msg)) return t('err.http403');
   if (msg === 'Timeout' || /^The operation was aborted/i.test(msg) || /^This operation was aborted/i.test(msg)) {
-    return 'Timeout';
+    return t('err.timeout');
   }
-  if (/ENOTFOUND|getaddrinfo|ERR_NAME_NOT_RESOLVED/i.test(msg)) return 'DNS nicht auflösbar';
-  if (/ECONNREFUSED|ERR_CONNECTION_REFUSED/i.test(msg)) return 'Verbindung abgelehnt';
-  if (/ECONNRESET|ERR_CONNECTION_RESET|socket hang up/i.test(msg)) return 'Verbindung zurückgesetzt';
-  if (/ETIMEDOUT|ESOCKETTIMEDOUT|ERR_CONNECTION_TIMED_OUT|Connect Timeout/i.test(msg)) return 'Verbindungs-Timeout';
-  if (/ENETUNREACH|EHOSTUNREACH|ERR_ADDRESS_UNREACHABLE/i.test(msg)) return 'Host nicht erreichbar';
+  if (/ENOTFOUND|getaddrinfo|ERR_NAME_NOT_RESOLVED/i.test(msg)) return t('err.dns');
+  if (/ECONNREFUSED|ERR_CONNECTION_REFUSED/i.test(msg)) return t('err.connectionRefused');
+  if (/ECONNRESET|ERR_CONNECTION_RESET|socket hang up/i.test(msg)) return t('err.connectionReset');
+  if (/ETIMEDOUT|ESOCKETTIMEDOUT|ERR_CONNECTION_TIMED_OUT|Connect Timeout/i.test(msg)) return t('err.connectionTimeout');
+  if (/ENETUNREACH|EHOSTUNREACH|ERR_ADDRESS_UNREACHABLE/i.test(msg)) return t('err.hostUnreachable');
   if (/CERT|UNABLE_TO_VERIFY|ERR_TLS|ERR_SSL|certificate/i.test(msg) || (/SSL|TLS/i.test(msg) && /error|fail|invalid/i.test(msg))) {
-    return 'SSL-Zertifikat ungültig';
+    return t('err.ssl');
   }
-  if (/ERR_TOO_MANY_REDIRECTS|too many redirects/i.test(msg)) return 'Zu viele Redirects';
-  if (/EAI_AGAIN/i.test(msg)) return 'DNS vorübergehend nicht verfügbar';
-  if (/^Netzwerkfehler$/i.test(msg) || /^network error$/i.test(msg) || /^fetch failed$/i.test(msg)) return 'Netzwerkfehler';
+  if (/ERR_TOO_MANY_REDIRECTS|too many redirects/i.test(msg)) return t('err.tooManyRedirects');
+  if (/EAI_AGAIN/i.test(msg)) return t('err.dnsTemporary');
+  if (/^Netzwerkfehler$/i.test(msg) || /^network error$/i.test(msg) || /^fetch failed$/i.test(msg)) return t('err.network');
   const cleaned = msg.replace(/^Error:\s*/i, '').replace(/^fetch failed:\s*/i, '').trim();
-  return cleaned.length > 120 ? `${cleaned.slice(0, 117)}…` : (cleaned || 'Netzwerkfehler');
+  return cleaned.length > 120 ? `${cleaned.slice(0, 117)}…` : (cleaned || t('err.network'));
 }
 
 function pageCrawlFailureReason(page) {
   if (!page) return null;
   if (page.error) return humanizeCrawlErrorMessage(page.error);
   const status = Number(page.status || page.finalStatus || 0);
-  if (status === 0) return 'Verbindungsfehler';
+  if (status === 0) return t('err.connection');
   const ct = (page.contentType || '').toLowerCase();
   const hasHtmlHint = !ct || ct.includes('html') || ct.includes('xhtml');
   if (!hasHtmlHint && !(page.title || page.h1Text || (page.headings || []).length)) {
-    return `Kein HTML (content-type: ${(page.contentType || '').trim() || 'unbekannt'})`;
+    return t('err.noHtmlContentType', { type: (page.contentType || '').trim() || '?' });
   }
-  if (status === 401) return 'HTTP 401 Unauthorized';
-  if (status === 403) return 'HTTP 403 Forbidden';
+  if (status === 401) return t('err.http401');
+  if (status === 403) return t('err.http403');
   if (page.blockedByRobotsTxt) {
     return page.robotsDisallowRule
-      ? `Durch robots.txt blockiert: Disallow ${page.robotsDisallowRule}`
-      : 'Durch robots.txt blockiert';
+      ? t('err.robotsDisallow', { rule: page.robotsDisallowRule })
+      : t('err.robotsBlocked');
   }
   return null;
 }
@@ -316,7 +384,7 @@ async function showErrorDetailModal(crawlId) {
   try {
     const data = await api(`/api/crawls/${encodeURIComponent(crawlId)}`);
     const c = data?.crawl;
-    if (!c) { showToast('Crawl nicht gefunden.'); return; }
+    if (!c) { showToast(t('toast.crawlNotFound')); return; }
     if (errorModalEl) errorModalEl.remove();
 
     const pages = c.pages?.length || 0;
@@ -381,7 +449,7 @@ async function showErrorDetailModal(crawlId) {
     document.body.appendChild(errorModalEl);
   } catch (err) {
     console.error('Fehlerdetails konnten nicht geladen werden:', err);
-    showToast('Fehlerdetails konnten nicht geladen werden.');
+    showToast(t('toast.errorDetailsFailed'));
   }
 }
 
@@ -436,7 +504,7 @@ async function showAuditIssueModal(issueCode) {
   if (!crawl) return;
   const issue = (crawl.auditSummary?.topIssues || []).find((i) => i.code === issueCode)
     || computeClientAuditSummary(crawl).topIssues.find((i) => i.code === issueCode);
-  if (!issue) { showToast('Problem nicht gefunden.'); return; }
+  if (!issue) { showToast(t('toast.issueNotFound')); return; }
 
   const pages = pagesForAuditIssue(crawl, issueCode);
   if (issueModalEl) issueModalEl.remove();
@@ -534,40 +602,50 @@ function uiIcon(name) {
   return `<svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">${UI_ICONS[name] || UI_ICONS.code}</svg>`;
 }
 
-/** Help texts for crawl option labels (Welcome + Options modal). */
-const SETTING_TIP_TEXT = {
-  mode: 'Welche URLs erfasst werden. „Ganze Website“ folgt Sitemap + Links; „Pfad + Unterseiten“ bleibt unter dem Startpfad; „Nur diese URL“ prüft genau eine Seite.',
-  rendering: 'Wie HTML geholt wird. „Schnell“ = nur Server-HTML (schnell); „Browser“ lädt Chrome inkl. JavaScript (langsamer, für SPAs); „Auto“ versucht schnell und fällt bei leerem Inhalt auf JS zurück.',
-  maxPages: 'Obergrenze der gecrawlten Seiten. Weniger = schneller fertig und weniger Last; „Alle“ kann auf großen Sites lange dauern.',
-  speed: 'Parallele Requests. Höher = schnellerer Crawl, aber mehr Last auf dem Zielserver. „Schonend“ für kleine/Staging-Server; „Auto“ passt die Parallelität an.',
-  pagespeed: 'Nach dem Crawl: lokale Mobile-/Desktop-Messung inkl. wirklich geladener Bild-Bytes. Sample misst wenige repräsentative Seiten (schnell); „Jede Seite“ ist genauer, aber deutlich langsamer.',
-  basicAuth: 'HTTP-Benutzer/Passwort für passwortgeschützte Staging-Seiten (Basic Auth). Nur im Speicher für den Crawl, nicht in Crawl-JSON gespeichert.',
-  session: 'Formular-Login einmalig → Session-Cookies für geschützte Bereiche (z. B. Kundenportal). Passwort wird nicht persistiert; Session läuft nach ca. 2 Stunden ab.'
+/** Help tip keys for crawl option labels (Welcome + Options modal). */
+const SETTING_TIP_KEYS = {
+  mode: 'tip.mode',
+  rendering: 'tip.rendering',
+  maxPages: 'tip.maxPages',
+  speed: 'tip.speed',
+  pagespeed: 'tip.pagespeed',
+  basicAuth: 'tip.basicAuth',
+  session: 'tip.session'
 };
 
-const SETTING_TIP_LABEL = {
-  mode: 'Crawl-Modus',
-  rendering: 'Rendering',
-  maxPages: 'Max. Seiten',
-  speed: 'Geschwindigkeit',
-  pagespeed: 'PageSpeed',
-  basicAuth: 'Basic Auth',
-  session: 'Login / Session'
+const SETTING_TIP_LABEL_KEYS = {
+  mode: 'welcome.mode',
+  rendering: 'welcome.rendering',
+  maxPages: 'welcome.maxPages',
+  speed: 'welcome.speed',
+  pagespeed: 'welcome.pagespeed',
+  basicAuth: 'welcome.basicAuth',
+  session: 'welcome.session'
 };
+
+function remountSettingTips(root = document) {
+  root.querySelectorAll('[data-setting-tip]').forEach((el) => {
+    el.querySelectorAll('.help-tip').forEach((btn) => btn.remove());
+    delete el.dataset.tipMounted;
+  });
+  mountSettingTips(root);
+}
 
 function mountSettingTips(root = document) {
   root.querySelectorAll('[data-setting-tip]').forEach((el) => {
     if (el.dataset.tipMounted === '1') return;
     const key = el.getAttribute('data-setting-tip');
-    const text = SETTING_TIP_TEXT[key];
-    if (!text) return;
+    const tipKey = SETTING_TIP_KEYS[key];
+    if (!tipKey) return;
+    const text = t(tipKey);
     el.dataset.tipMounted = '1';
     el.classList.add('field-label-with-tip');
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'help-tip';
     btn.dataset.tip = text;
-    btn.setAttribute('aria-label', `Hilfe: ${SETTING_TIP_LABEL[key] || key}`);
+    const labelKey = SETTING_TIP_LABEL_KEYS[key];
+    btn.setAttribute('aria-label', `${t('tip.help')}: ${labelKey ? t(labelKey) : key}`);
     btn.innerHTML = uiIcon('info');
     const stop = (e) => {
       e.preventDefault();
@@ -577,6 +655,80 @@ function mountSettingTips(root = document) {
     btn.addEventListener('mousedown', stop);
     el.appendChild(btn);
   });
+}
+
+const LANG_META = {
+  de: { flag: '🇩🇪', code: 'DE' },
+  en: { flag: '🇬🇧', code: 'EN' },
+  tr: { flag: '🇹🇷', code: 'TR' }
+};
+
+function closeLangDropdown() {
+  const wrap = $('langSwitcher');
+  const btn = $('langDdBtn');
+  const menu = $('langDdMenu');
+  if (!wrap || !btn || !menu) return;
+  wrap.classList.remove('is-open');
+  btn.setAttribute('aria-expanded', 'false');
+  menu.classList.add('hidden');
+}
+
+function openLangDropdown() {
+  const wrap = $('langSwitcher');
+  const btn = $('langDdBtn');
+  const menu = $('langDdMenu');
+  if (!wrap || !btn || !menu) return;
+  wrap.classList.add('is-open');
+  btn.setAttribute('aria-expanded', 'true');
+  menu.classList.remove('hidden');
+  const selected = menu.querySelector(`[data-lang="${getLanguage()}"]`);
+  selected?.focus?.();
+}
+
+function syncLangSwitcher() {
+  const lang = getLanguage();
+  const meta = LANG_META[lang] || LANG_META.de;
+  const wrap = $('langSwitcher');
+  const btn = $('langDdBtn');
+  const flag = $('langDdFlag');
+  const code = $('langDdCode');
+  const menu = $('langDdMenu');
+  if (btn) {
+    btn.setAttribute('aria-label', t('lang.label'));
+    btn.title = t(`lang.${lang}`);
+  }
+  if (flag) flag.textContent = meta.flag;
+  if (code) code.textContent = meta.code;
+  menu?.querySelectorAll('.lang-dd-option').forEach((opt) => {
+    const active = opt.dataset.lang === lang;
+    opt.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  // Keep names translated without wiping flags
+  menu?.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    if (key) el.textContent = t(key);
+  });
+  if (wrap && !wrap.classList.contains('is-open')) closeLangDropdown();
+}
+
+function refreshUiLanguage() {
+  applyDomI18n(document);
+  remountSettingTips();
+  syncLangSwitcher();
+  syncPageSizeOptions();
+  const crawlOpt = $('crawlSelect')?.querySelector('option[value=""]');
+  if (crawlOpt) crawlOpt.textContent = t('top.crawlsCount', { n: state.crawlsList.length });
+  if (state.currentCrawl) {
+    renderPagesTable({ rebuildHeader: true });
+    if (state.activeTab === 'audit') renderAuditTab();
+    else if (state.activeTab === 'headings') renderHeadingsTab();
+    else if (state.activeTab === 'links') renderLinksTab();
+    else if (state.activeTab === 'redirects') renderRedirectsTab();
+  }
+  if (state.showWelcome) renderRecentCrawlsOnWelcome();
+  if (window.__SCU_VERSION_INFO__) setBrandVersion(window.__SCU_VERSION_INFO__);
+  renderHeaderState();
+  bindPasswordToggles(document);
 }
 
 function crawlPercent(crawl) {
@@ -661,7 +813,7 @@ function crawlPageSpeedMeta() {
 }
 
 function pageSpeedSampleLabel(sampleSize) {
-  return `Sample (${sampleSize})`;
+  return t('ps.sampleMark', { n: sampleSize });
 }
 
 function renderPageSpeedSampleMark(tip, label) {
@@ -674,9 +826,9 @@ function renderPageSpeedSampleMark(tip, label) {
 function renderPageSpeedCell(page, kind) {
   const { mode, sampleSize } = crawlPageSpeedMeta();
   const sampleLabel = pageSpeedSampleLabel(sampleSize);
-  const sampleTip = `PageSpeed im Sample-Modus (${sampleSize} Seiten werden gemessen). Diese Zeile hat keinen Einzelwert – der Speed-Score kommt von der Stichprobe. Für Werte pro Seite: „Jede Seite“ wählen.`;
-  const pendingSampleTip = `PageSpeed startet nach dem Crawl als Sample (${sampleSize} Seiten). Nicht jede URL bekommt PS GESAMT / Mobile / Desktop.`;
-  const pendingAllTip = 'PageSpeed wird nach dem Crawl für diese Seite gemessen (Mobile + Desktop).';
+  const sampleTip = t('ps.sampleTip', { n: sampleSize });
+  const pendingSampleTip = t('ps.pendingSample', { n: sampleSize });
+  const pendingAllTip = t('ps.pendingAll');
 
   const ps = page?.pageSpeed;
   const hasScore = ps && (
@@ -708,7 +860,7 @@ function renderPageSpeedCell(page, kind) {
   }
   const pill = renderScorePill(score, null, page.url);
   if ((ps.mode === 'sample' || mode === 'sample') && ps.measured) {
-    return `<span title="Einzeln gemessen (Teil des Samples)">${pill}</span>`;
+    return `<span title="${escapeHtml(t('ps.measuredSample'))}">${pill}</span>`;
   }
   return pill;
 }
@@ -778,7 +930,7 @@ function renderScorePill(score, grade = null, pageUrl = null) {
 }
 
 function renderStatusPill(status, error) {
-  const reason = humanizeCrawlErrorMessage(error) || (status === 0 ? 'Verbindungsfehler' : null);
+  const reason = humanizeCrawlErrorMessage(error) || (status === 0 ? t('err.connection') : null);
   if (reason || status === 0) {
     return `<span class="pill pill-red" title="${escapeHtml(reason || 'Fehler')}">ERR</span>`;
   }
@@ -947,7 +1099,9 @@ const TABLE_COLUMNS = [
     id: 'site',
     group: 'Basis & Indexierung',
     label: 'Seite (Titel & H1)',
+    labelKey: 'col.siteTitleH1',
     header: 'SEITE',
+    headerKey: 'col.hdr.site',
     defaultVisible: true,
     defaultWidth: 240,
     sortable: true,
@@ -956,7 +1110,7 @@ const TABLE_COLUMNS = [
     render: (p) => {
       const failReason = pageCrawlFailureReason(p);
       if (p.error || p.status === 0) {
-        return `<div class="site-title" style="color:var(--red-text)">Seite nicht crawlbar</div><div class="site-sub warn" title="${escapeHtml(failReason || '')}">⚠ ${escapeHtml(failReason || 'Verbindungsfehler')}</div>`;
+        return `<div class="site-title" style="color:var(--red-text)">Seite nicht crawlbar</div><div class="site-sub warn" title="${escapeHtml(failReason || '')}">⚠ ${escapeHtml(failReason || t('err.connection'))}</div>`;
       }
       const h1Sub = p.h1Text
         ? `<div class="site-sub" title="H1: ${escapeHtml(p.h1Text)}">H1: ${escapeHtml(p.h1Text)}</div>`
@@ -968,7 +1122,9 @@ const TABLE_COLUMNS = [
     id: 'full_url',
     group: 'Basis & Indexierung',
     label: 'Seite URL (Vollständig)',
+    labelKey: 'col.fullUrl',
     header: 'SEITE URL',
+    headerKey: 'col.hdr.fullUrl',
     defaultVisible: true,
     defaultWidth: 340,
     sortable: true,
@@ -986,7 +1142,9 @@ const TABLE_COLUMNS = [
     id: 'path',
     group: 'Basis & Indexierung',
     label: 'Real Path (Pfad)',
+    labelKey: 'col.path',
     header: 'REAL PATH',
+    headerKey: 'col.hdr.path',
     defaultVisible: true,
     defaultWidth: 190,
     sortable: true,
@@ -998,7 +1156,9 @@ const TABLE_COLUMNS = [
     id: 'status',
     group: 'Basis & Indexierung',
     label: 'HTTP Status',
+    labelKey: 'col.status',
     header: 'STATUS',
+    headerKey: 'col.hdr.status',
     defaultVisible: true,
     defaultWidth: 85,
     sortable: true,
@@ -1011,7 +1171,9 @@ const TABLE_COLUMNS = [
     id: 'audit_score',
     group: 'Audit Score (SEO · AEO · Hygiene)',
     label: 'Gesamt-Score (0–100)',
+    labelKey: 'col.score',
     header: 'SCORE',
+    headerKey: 'col.hdr.score',
     defaultVisible: true,
     defaultWidth: 96,
     sortable: true,
@@ -1026,6 +1188,7 @@ const TABLE_COLUMNS = [
     group: 'Audit Score (SEO · AEO · Hygiene)',
     label: 'SEO Score',
     header: 'SEO',
+    headerKey: 'col.hdr.seo',
     defaultVisible: false,
     defaultWidth: 74,
     sortable: true,
@@ -1040,6 +1203,7 @@ const TABLE_COLUMNS = [
     group: 'Audit Score (SEO · AEO · Hygiene)',
     label: 'AEO / KI Score',
     header: 'AEO',
+    headerKey: 'col.hdr.aeo',
     defaultVisible: false,
     defaultWidth: 74,
     sortable: true,
@@ -1054,6 +1218,7 @@ const TABLE_COLUMNS = [
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'Hygiene Score',
     header: 'HYGIENE',
+    headerKey: 'col.hdr.hygiene',
     defaultVisible: false,
     defaultWidth: 84,
     sortable: true,
@@ -1067,7 +1232,9 @@ const TABLE_COLUMNS = [
     id: 'audit_speed',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'PageSpeed Gesamt',
+    labelKey: 'col.psOverall',
     header: 'PS GESAMT',
+    headerKey: 'col.hdr.psOverall',
     defaultVisible: true,
     defaultWidth: 88,
     sortable: true,
@@ -1081,7 +1248,9 @@ const TABLE_COLUMNS = [
     id: 'pagespeed_mobile',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'PageSpeed Mobile',
+    labelKey: 'col.psMobile',
     header: 'PS MOBILE',
+    headerKey: 'col.hdr.psMobile',
     defaultVisible: true,
     defaultWidth: 88,
     sortable: true,
@@ -1095,7 +1264,9 @@ const TABLE_COLUMNS = [
     id: 'pagespeed_desktop',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'PageSpeed Desktop',
+    labelKey: 'col.psDesktop',
     header: 'PS DESKTOP',
+    headerKey: 'col.hdr.psDesktop',
     defaultVisible: true,
     defaultWidth: 96,
     sortable: true,
@@ -1109,7 +1280,9 @@ const TABLE_COLUMNS = [
     id: 'pagespeed_mobile_img',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'Bilder Mobile KB (geladen)',
+    labelKey: 'col.imgMobile',
     header: 'IMG M KB',
+    headerKey: 'col.hdr.imgMobile',
     defaultVisible: false,
     defaultWidth: 92,
     sortable: true,
@@ -1123,7 +1296,9 @@ const TABLE_COLUMNS = [
     id: 'pagespeed_desktop_img',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'Bilder Desktop KB (geladen)',
+    labelKey: 'col.imgDesktop',
     header: 'IMG D KB',
+    headerKey: 'col.hdr.imgDesktop',
     defaultVisible: false,
     defaultWidth: 92,
     sortable: true,
@@ -1138,6 +1313,7 @@ const TABLE_COLUMNS = [
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'Mobile Score',
     header: 'MOBILE',
+    headerKey: 'col.hdr.mobile',
     defaultVisible: false,
     defaultWidth: 78,
     sortable: true,
@@ -1152,6 +1328,7 @@ const TABLE_COLUMNS = [
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'WCAG 2.2 Score',
     header: 'WCAG 2.2',
+    headerKey: 'col.hdr.wcag',
     defaultVisible: false,
     defaultWidth: 88,
     sortable: true,
@@ -1165,7 +1342,9 @@ const TABLE_COLUMNS = [
     id: 'audit_reason',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
     label: 'Score-Begründung',
+    labelKey: 'col.reason',
     header: 'BEGRÜNDUNG',
+    headerKey: 'col.hdr.reason',
     defaultVisible: true,
     defaultWidth: 270,
     sortable: true,
@@ -1576,6 +1755,57 @@ const TABLE_COLUMNS = [
   }
 ];
 
+const COL_GROUP_KEYS = {
+  'Basis & Indexierung': 'col.group.basis',
+  'H-Struktur': 'col.group.headings',
+  'Einzelne H-Tags (1. H1, 1. H2, 2. H2…)': 'col.group.headingSlots',
+  'SEO, Schema & Technik': 'col.group.seo',
+  'Audit Score (SEO · AEO · Hygiene)': 'col.group.audit',
+  'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)': 'col.group.auditFull',
+};
+
+const COL_I18N_BY_ID = {
+  audit_seo: { labelKey: 'col.lbl.seoScore' },
+  audit_aeo: { labelKey: 'col.lbl.aeoScore' },
+  audit_hygiene: { labelKey: 'col.lbl.hygieneScore' },
+  audit_mobile: { labelKey: 'col.lbl.mobileScore' },
+  audit_wcag: { labelKey: 'col.lbl.wcagScore' },
+  index: { labelKey: 'col.lbl.index', headerKey: 'col.hdr.index' },
+  follow: { labelKey: 'col.lbl.follow', headerKey: 'col.hdr.follow' },
+  robots_txt: { labelKey: 'col.lbl.robotsTxt', headerKey: 'col.hdr.robotsTxt' },
+  sitemap: { labelKey: 'col.lbl.sitemap', headerKey: 'col.hdr.sitemap' },
+  sitemap_lastmod: { labelKey: 'col.lbl.sitemapLastmod', headerKey: 'col.hdr.sitemapLastmod' },
+  canonical: { labelKey: 'col.lbl.canonical', headerKey: 'col.hdr.canonical' },
+  redirect: { labelKey: 'col.lbl.redirect', headerKey: 'col.hdr.redirect' },
+  h_outline: { labelKey: 'col.lbl.hOutline', headerKey: 'col.hdr.hOutline' },
+  h_counts: { labelKey: 'col.lbl.hCounts', headerKey: 'col.hdr.hCounts' },
+  h1: { labelKey: 'col.lbl.h1', headerKey: 'col.hdr.h1' },
+  h2: { labelKey: 'col.lbl.h2', headerKey: 'col.hdr.h2' },
+  h3: { labelKey: 'col.lbl.h3', headerKey: 'col.hdr.h3' },
+  h4: { labelKey: 'col.lbl.h4', headerKey: 'col.hdr.h4' },
+  h5: { labelKey: 'col.lbl.h5', headerKey: 'col.hdr.h5' },
+  h6: { labelKey: 'col.lbl.h6', headerKey: 'col.hdr.h6' },
+  meta_title: { labelKey: 'col.lbl.metaTitle', headerKey: 'col.hdr.metaTitle' },
+  meta_desc: { labelKey: 'col.lbl.metaDesc', headerKey: 'col.hdr.metaDesc' },
+  schema: { labelKey: 'col.lbl.schema', headerKey: 'col.hdr.schema' },
+  tracking: { labelKey: 'col.lbl.tracking', headerKey: 'col.hdr.tracking' },
+  links: { labelKey: 'col.lbl.linksCol', headerKey: 'col.hdr.linksCol' },
+  missing_alt: { labelKey: 'col.lbl.missingAlt', headerKey: 'col.hdr.missingAlt' },
+  words: { labelKey: 'col.lbl.words', headerKey: 'col.hdr.words' },
+  response_time: { labelKey: 'col.lbl.responseTime', headerKey: 'col.hdr.responseTime' },
+  note: { labelKey: 'col.lbl.note', headerKey: 'col.hdr.note' },
+  last_modified: { labelKey: 'col.lbl.lastModified', headerKey: 'col.hdr.lastModified' },
+};
+
+for (const col of TABLE_COLUMNS) {
+  const extra = COL_I18N_BY_ID[col.id];
+  if (extra) {
+    if (extra.labelKey && !col.labelKey) col.labelKey = extra.labelKey;
+    if (extra.headerKey && !col.headerKey) col.headerKey = extra.headerKey;
+  }
+  if (!col.groupKey && COL_GROUP_KEYS[col.group]) col.groupKey = COL_GROUP_KEYS[col.group];
+}
+
 const discoveredDynamicHCols = new Set();
 
 function getMaxHeadingLevelInCrawl() {
@@ -1613,6 +1843,7 @@ function buildDynamicHColumn(level) {
   return {
     id: `h${level}`,
     group: 'H-Struktur',
+    groupKey: 'col.group.headings',
     label: `Alle H${level}`,
     header: `H${level}`,
     defaultVisible: level > 6,
@@ -1630,6 +1861,7 @@ function buildIndividualHSlotColumn(level, index) {
   return {
     id: `h${level}_${index}`,
     group: 'Einzelne H-Tags (1. H1, 1. H2, 2. H2…)',
+    groupKey: 'col.group.headingSlots',
     label: `${index}. H${level}`,
     header: `${index}. H${level}`,
     defaultVisible: false,
@@ -1780,16 +2012,14 @@ function renderColumnPicker() {
 
   const groups = new Map();
   for (const col of allCols) {
-    const groupTitle = col.group === 'H-Struktur'
-      ? `H-Überschriften (H1–H${getMaxHeadingLevelInCrawl()})`
-      : col.group;
+    const groupTitle = colGroupTitle(col);
     if (!groups.has(groupTitle)) groups.set(groupTitle, []);
     groups.get(groupTitle).push(col);
   }
 
   const container = $('columnPickerGroups');
   container.innerHTML = [...groups.entries()].map(([groupName, cols]) => {
-    const isSlotGroup = groupName.startsWith('Einzelne H-Tags');
+    const isSlotGroup = cols[0]?.groupKey === 'col.group.headingSlots';
     return `
       <div>
         <div class="col-group-title">${escapeHtml(groupName)} (${cols.length})</div>
@@ -1797,7 +2027,7 @@ function renderColumnPicker() {
           ${cols.map((col) => `
             <label class="col-toggle-item">
               <input type="checkbox" data-col-toggle="${col.id}" ${state.visibleColumns.has(col.id) ? 'checked' : ''} />
-              <span>${escapeHtml(col.label)}</span>
+              <span>${escapeHtml(colLabel(col))}</span>
             </label>
           `).join('')}
         </div>
@@ -1808,23 +2038,23 @@ function renderColumnPicker() {
 
 /* ==================== FILTER DEFINITIONS ==================== */
 const PAGE_FILTERS = [
-  { id: 'all', label: 'Alle', test: () => true },
-  { id: 'low_score', label: 'Score < 60', test: (p) => (p.audit?.overall ?? 100) < 60 },
-  { id: 'noindex', label: 'Noindex', test: (p) => !p.indexable },
-  { id: 'nofollow', label: 'Nofollow', test: (p) => !p.followable },
-  { id: 'robots_blocked', label: 'Robots.txt blockiert', test: (p) => Boolean(p.blockedByRobotsTxt) },
-  { id: 'not_in_sitemap', label: 'Nicht in Sitemap', test: (p) => !p.inSitemap },
-  { id: 'missing_lastmod', label: 'Ohne lastmod', test: (p) => p.inSitemap && !p.sitemapLastmod },
-  { id: 'with_canonical', label: 'Mit Canonical', test: (p) => p.canonicalType === 'other' },
-  { id: 'missing_h1', label: 'Fehlende H1', test: (p) => p.headingIssues?.missingH1 },
-  { id: 'multiple_h1', label: 'Mehrere H1', test: (p) => p.headingIssues?.multipleH1 },
-  { id: 'heading_issues', label: 'H-Struktur Fehler', test: (p) => p.headingIssues?.hasIssues },
-  { id: 'with_redirect', label: 'Mit Redirect', test: (p) => p.hasRedirect },
-  { id: 'status_error', label: 'Fehler (4xx/5xx)', test: (p) => p.status === 0 || p.status >= 400 },
-  { id: 'tracking_off', label: 'Tracking aus', test: (p) => !p.tracking?.hasAnyTracking },
-  { id: 'broken_links', label: 'Mit Linkfehlern', test: (p) => (p.brokenLinksCount || 0) > 0 },
-  { id: 'with_schema', label: 'Mit Schema', test: (p) => (p.schemaTypes?.length || 0) > 0 },
-  { id: 'missing_alt', label: 'Ohne Alt-Attribut', test: (p) => (p.imagesMissingAltCount || 0) > 0 }
+  { id: 'all', labelKey: 'filter.all', test: () => true },
+  { id: 'low_score', labelKey: 'filter.lowScore', test: (p) => (p.audit?.overall ?? 100) < 60 },
+  { id: 'noindex', labelKey: 'filter.noindex', test: (p) => !p.indexable },
+  { id: 'nofollow', labelKey: 'filter.nofollow', test: (p) => !p.followable },
+  { id: 'robots_blocked', labelKey: 'filter.robotsBlocked', test: (p) => Boolean(p.blockedByRobotsTxt) },
+  { id: 'not_in_sitemap', labelKey: 'filter.notInSitemap', test: (p) => !p.inSitemap },
+  { id: 'missing_lastmod', labelKey: 'filter.missingLastmod', test: (p) => p.inSitemap && !p.sitemapLastmod },
+  { id: 'with_canonical', labelKey: 'filter.withCanonical', test: (p) => p.canonicalType === 'other' },
+  { id: 'missing_h1', labelKey: 'filter.missingH1', test: (p) => p.headingIssues?.missingH1 },
+  { id: 'multiple_h1', labelKey: 'filter.multipleH1', test: (p) => p.headingIssues?.multipleH1 },
+  { id: 'heading_issues', labelKey: 'filter.headingIssues', test: (p) => p.headingIssues?.hasIssues },
+  { id: 'with_redirect', labelKey: 'filter.withRedirect', test: (p) => p.hasRedirect },
+  { id: 'status_error', labelKey: 'filter.statusError', test: (p) => p.status === 0 || p.status >= 400 },
+  { id: 'tracking_off', labelKey: 'filter.trackingOff', test: (p) => !p.tracking?.hasAnyTracking },
+  { id: 'broken_links', labelKey: 'filter.brokenLinks', test: (p) => (p.brokenLinksCount || 0) > 0 },
+  { id: 'with_schema', labelKey: 'filter.withSchema', test: (p) => (p.schemaTypes?.length || 0) > 0 },
+  { id: 'missing_alt', labelKey: 'filter.missingAlt', test: (p) => (p.imagesMissingAltCount || 0) > 0 }
 ];
 
 /* ==================== INITIALIZATION ==================== */
@@ -1846,28 +2076,28 @@ function formatPublishedDe(iso) {
  */
 function buildVersionTooltip(info) {
   const version = info?.version ? String(info.version) : null;
-  if (!version) return 'Installierte Version';
+  if (!version) return t('version.tooltip.none');
 
-  const lines = [`Version ${version}`];
+  const lines = [t('version.tooltip.version', { version })];
   const onNpm = info?.onNpm;
   const published = formatPublishedDe(info?.publishedAt);
 
   if (onNpm === false) {
-    lines.push('Lokale Entwicklungsversion (noch nicht auf npm)');
+    lines.push(t('version.tooltip.localDev'));
   } else if (published) {
-    lines.push(`Veröffentlicht: ${published}`);
+    lines.push(t('version.tooltip.published', { date: published }));
   } else {
-    lines.push('Veröffentlichungsdatum unbekannt');
+    lines.push(t('version.tooltip.publishedUnknown'));
   }
 
   if (onNpm === false) {
-    if (info?.latest) lines.push(`npm-aktuell: ${info.latest}`);
+    if (info?.latest) lines.push(t('version.tooltip.npmLatest', { version: info.latest }));
   } else if (info?.isLatest === true) {
-    lines.push('Aktuellste Version');
+    lines.push(t('version.tooltip.isLatest'));
   } else if (info?.isLatest === false && info?.latest) {
-    lines.push(`Neuere Version verfügbar: ${info.latest}`);
+    lines.push(t('version.tooltip.newerAvailable', { version: info.latest }));
   } else {
-    lines.push('Aktualitätsstatus unbekannt');
+    lines.push(t('version.tooltip.statusUnknown'));
   }
 
   return lines.join('\n');
@@ -1886,6 +2116,7 @@ function setBrandVersion(infoOrVersion) {
   el.title = buildVersionTooltip(info);
   el.setAttribute('aria-label', `Version ${version}`);
   window.__SCU_VERSION__ = String(version);
+  window.__SCU_VERSION_INFO__ = info;
 }
 
 async function loadAppVersion() {
@@ -1899,6 +2130,10 @@ async function loadAppVersion() {
 }
 
 async function init() {
+  initLanguage();
+  applyDomI18n(document);
+  syncLangSwitcher();
+  syncPageSizeOptions();
   mountSettingTips();
   loadVisibleColumns();
   loadColumnWidths();
@@ -1906,6 +2141,8 @@ async function init() {
   renderColumnPicker();
   await Promise.all([loadSettings(), refreshCrawlsList(), loadAppVersion()]);
   renderHeaderState();
+  applyDomI18n(document);
+  syncLangSwitcher();
 
   // Auto-Reload bei Server-Update: prüfe alle 60s, ob der Server neu gestartet
   // wurde oder eine andere Version hat (z. B. nach npm-Update). Dann lädt der
@@ -1918,7 +2155,7 @@ async function init() {
       const info = `${v.version}|${v.startedAt}`;
       if (lastVersionInfo === null) lastVersionInfo = info;
       else if (info !== lastVersionInfo) {
-        showToast('Neue Version geladen — Seite wird aktualisiert…');
+        showToast(t('toast.versionReloading'));
         setTimeout(() => window.location.reload(), 900);
         return;
       }
@@ -1941,7 +2178,7 @@ async function refreshCrawlsList(selectId = null) {
     const { crawls } = await api('/api/crawls');
     state.crawlsList = crawls || [];
     const sel = $('crawlSelect');
-    sel.innerHTML = `<option value="">Crawls (${state.crawlsList.length})…</option>` +
+    sel.innerHTML = `<option value="">${escapeHtml(t('top.crawlsCount', { n: state.crawlsList.length }))}</option>` +
       state.crawlsList.map((c) => {
         const host = c.origin.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
         return `<option value="${escapeHtml(c.id)}">${escapeHtml(host)} (${c.pageCount})</option>`;
@@ -1981,11 +2218,11 @@ async function refreshCrawlsList(selectId = null) {
   }
 }
 
-function statusLabelDe(status) {
-  if (status === 'completed') return 'Fertig';
-  if (status === 'running') return 'Läuft';
-  if (status === 'stopped') return 'Gestoppt';
-  if (status === 'error') return 'Fehler';
+function crawlStatusLabel(status) {
+  if (status === 'completed') return t('crawl.status.completed');
+  if (status === 'running') return t('crawl.status.running');
+  if (status === 'stopped') return t('crawl.status.stopped');
+  if (status === 'error') return t('crawl.status.error');
   return status || '–';
 }
 
@@ -2045,22 +2282,24 @@ function renderRecentCrawlsOnWelcome() {
      * da pageCount auf Disk nur alle 15s per Autosave gespeichert wird. */
     const liveCount = running && c.progress ? Math.max(c.progress.crawled || 0, c.pageCount || 0) : (c.pageCount || 0);
     const pillCls = running ? 'pill-blue' : c.status === 'completed' ? 'pill-green' : c.status === 'error' ? 'pill-red' : 'pill-gray';
-    const timeLabel = c.status === 'completed' ? 'Fertig' : 'Ende';
+    const timeLabel = c.status === 'completed' ? t('recent.timeDone') : t('recent.timeEnd');
+    const pageWord = liveCount === 1 ? t('recent.pageOne') : t('recent.pageMany');
+    const totalProg = (c.progress?.crawled || 0) + (c.progress?.queued || 0);
     return `
       <div class="recent-crawl-item ${running ? 'is-running' : ''}" data-load-crawl="${escapeHtml(c.id)}">
         <div class="recent-crawl-left">
           ${crawlAvatarHtml(c)}
           <div class="recent-crawl-content">
             <strong class="recent-crawl-url" title="${escapeHtml(c.startUrl)}">${escapeHtml(c.startUrl)}</strong>
-            <div class="recent-crawl-meta">${liveCount.toLocaleString('de-DE')} ${liveCount === 1 ? 'Seite' : 'Seiten'} · ${crawlModeLabel(c.mode)} · Render: ${escapeHtml(c.renderMode)}</div>
+            <div class="recent-crawl-meta">${liveCount.toLocaleString(getLanguage() === 'tr' ? 'tr-TR' : getLanguage() === 'de' ? 'de-DE' : 'en-US')} ${pageWord} · ${crawlModeLabel(c.mode)} · ${t('recent.renderLabel')}: ${escapeHtml(c.renderMode)}</div>
             <div class="recent-crawl-times">
-              <span title="Crawl gestartet">${formatDate(c.createdAt)} · Start ${formatClock(c.createdAt)}</span>
-              <span title="Crawl beendet">${timeLabel} ${formatClock(c.finishedAt)}</span>
+              <span title="${t('recent.startedTitle')}">${formatDate(c.createdAt)} · ${formatClock(c.createdAt)}</span>
+              <span title="${t('recent.finishedTitle')}">${timeLabel} ${formatClock(c.finishedAt)}</span>
             </div>
             ${running ? `
-              <div class="recent-crawl-progress" role="progressbar" aria-label="Crawl-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+              <div class="recent-crawl-progress" role="progressbar" aria-label="${escapeHtml(t('recent.progressAria'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
                 <span class="recent-crawl-spinner" aria-hidden="true"></span>
-                <span data-crawl-progress-text>${c.progress?.crawled || 0} / ${(c.progress?.crawled || 0) + (c.progress?.queued || 0)} Seiten · ${pct}%</span>
+                <span data-crawl-progress-text>${escapeHtml(t('recent.progress', { crawled: c.progress?.crawled || 0, total: totalProg, pct }))}</span>
               </div>
               <div class="recent-crawl-progress-track" aria-hidden="true"><span data-crawl-progress-fill style="width:${pct}%"></span></div>
             ` : ''}
@@ -2068,19 +2307,19 @@ function renderRecentCrawlsOnWelcome() {
         </div>
         <div class="toolbar-actions">
           <button type="button" class="pill ${pillCls}${c.status === 'error' ? ' pill-clickable' : ''}"
-            ${c.status === 'error' ? `data-error-detail="${escapeHtml(c.id)}" title="Klicken für Fehlerdetails"` : ''}
-          >${escapeHtml(statusLabelDe(c.status))}${running ? ` ${pct}%` : ''}</button>
+            ${c.status === 'error' ? `data-error-detail="${escapeHtml(c.id)}" title="${escapeHtml(t('recent.errorDetailTitle'))}"` : ''}
+          >${escapeHtml(crawlStatusLabel(c.status))}${running ? ` ${pct}%` : ''}</button>
           ${!running ? `
           <a href="/api/crawls/${escapeHtml(c.id)}/report.html"
              class="btn btn-outline btn-xs" 
-             title="Report herunterladen" 
+             title="${escapeHtml(t('recent.downloadReport'))}" 
              download="sitecheck-${escapeHtml(host)}-${Date.now()}.html"
              onclick="event.stopPropagation()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
             </svg>
           </a>
-          <button class="btn btn-outline btn-xs" data-delete-crawl="${escapeHtml(c.id)}" title="Crawl löschen">
+          <button class="btn btn-outline btn-xs" data-delete-crawl="${escapeHtml(c.id)}" title="${escapeHtml(t('recent.deleteCrawl'))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>
             </svg>
@@ -2125,7 +2364,7 @@ async function loadCrawlById(id) {
     }
     renderAll();
   } catch (err) {
-    showToast(`Fehler beim Laden: ${err.message}`);
+    showToast(t('toast.loadError', { message: err.message }));
   }
 }
 
@@ -2150,7 +2389,7 @@ async function startNewCrawl(payload) {
     await refreshCrawlsList(crawl.id);
     renderAll();
     attachSse(crawl.id);
-    showToast('Crawl gestartet – suche alle URLs der Seite…');
+    showToast(t('toast.crawlStarted'));
     return crawl;
   } catch (err) {
     showToast(err.message);
@@ -2205,7 +2444,7 @@ function attachSse(crawlId) {
       meta.textContent = `${liveCount.toLocaleString('de-DE')} ${liveCount === 1 ? 'Seite' : 'Seiten'} · ${crawlModeLabel(crawl.mode)} · Render: ${escapeHtml(crawl.renderMode || 'auto')}`;
     }
     const badge = card.querySelector('.toolbar-actions > .pill');
-    if (badge) badge.textContent = `Läuft ${pct}%`;
+    if (badge) badge.textContent = t('crawl.status.runningPct', { pct });
   };
 
   sse.onmessage = async (ev) => {
@@ -2245,12 +2484,12 @@ function attachSse(crawlId) {
         renderAll();
       }
       await refreshCrawlsList(crawlId);
-      showToast(data.phase || 'Crawl abgeschlossen!');
+      showToast(data.phase || t('toast.crawlComplete'));
       if (state.ultraCheck?.crawlId === crawlId && state.ultraCheck.pendingLinkCheck) {
         state.ultraCheck.pendingLinkCheck = false;
         state.activeTab = 'links';
         renderAll();
-        showToast('Crawl fertig — Link-Check startet automatisch…');
+        showToast(t('toast.crawlLinkCheckAuto'));
         void triggerLinkCheck('all', crawlId);
       }
     }
@@ -2349,7 +2588,7 @@ function renderHeaderState() {
     $('tabCountLinks').textContent = '0';
     $('tabCountRedirects').textContent = '0';
     $('tabCountScripts').textContent = '0/0';
-    $('linkStatusLabel').textContent = 'Bereit.';
+    $('linkStatusLabel').textContent = t('links.ready');
     $('pagesFilterBar').classList.add('hidden');
     return;
   }
@@ -2372,10 +2611,10 @@ function renderHeaderState() {
 
   if (c.linkCheck?.status === 'completed') {
     $('linkStatusLabel').textContent = brokenLinks > 0
-      ? `${brokenLinks} defekte von ${c.linkCheck.total} Links`
-      : `${c.linkCheck.total} Links geprüft (OK)`;
+      ? t('links.status.broken', { broken: brokenLinks, total: c.linkCheck.total })
+      : t('links.status.ok', { total: c.linkCheck.total });
   } else {
-    $('linkStatusLabel').textContent = 'Links noch nicht geprüft.';
+    $('linkStatusLabel').textContent = t('links.status.notChecked');
   }
 }
 
@@ -2508,7 +2747,7 @@ function renderFilterPills() {
     const count = f.id === 'all' ? pages.length : pages.filter(f.test).length;
     const active = state.activeFilter === f.id ? 'active' : '';
     const zero = count === 0 && f.id !== 'all' ? 'zero' : '';
-    return `<button class="filter-pill ${active} ${zero}" data-filter="${f.id}">${escapeHtml(f.label)} <span class="pill-count">${count}</span></button>`;
+    return `<button class="filter-pill ${active} ${zero}" data-filter="${f.id}">${escapeHtml(t(f.labelKey))} <span class="pill-count">${count}</span></button>`;
   }).join('');
 }
 
@@ -2536,7 +2775,7 @@ function renderPagesTable({ rebuildHeader = true } = {}) {
       const arrow = isSorted
         ? `<span class="sort-arrow">${state.sortDir === 'asc' ? '↑' : '↓'}</span>`
         : `<span class="sort-arrow inactive">↕</span>`;
-      return `<th class="${classes.join(' ')}" data-sort="${col.id}" title="Klicken zum Sortieren · Rechten Rand ziehen zum Verbreitern (Doppelklick = volle Breite)">${escapeHtml(col.header)}${arrow}<span class="col-resizer" data-resize-col="${col.id}"></span></th>`;
+      return `<th class="${classes.join(' ')}" data-sort="${col.id}" title="${escapeHtml(t('table.sortTitle'))}">${escapeHtml(colHeader(col))}${arrow}<span class="col-resizer" data-resize-col="${col.id}"></span></th>`;
     }).join('')}</tr>`;
 
     const filterRow = `<tr class="col-filter-row">${activeCols.map((col) => {
@@ -2544,8 +2783,8 @@ function renderPagesTable({ rebuildHeader = true } = {}) {
       const hasVal = val.trim().length > 0;
       return `<th>
         <div class="col-filter-wrap">
-          <input type="text" class="col-filter-input ${hasVal ? 'has-value' : ''}" data-col-filter="${col.id}" value="${escapeHtml(val)}" placeholder="Suchen…" autocomplete="off" title="Spalte „${escapeHtml(col.label)}“ durchsuchen (Tipp: !begriff schließt aus)" />
-          <button type="button" class="col-filter-clear ${hasVal ? '' : 'hidden'}" data-col-filter-clear="${col.id}" title="Filter leeren">×</button>
+          <input type="text" class="col-filter-input ${hasVal ? 'has-value' : ''}" data-col-filter="${col.id}" value="${escapeHtml(val)}" placeholder="${escapeHtml(t('table.colFilterPlaceholder'))}" autocomplete="off" title="${escapeHtml(t('table.colFilterTitle', { label: colLabel(col) }))}" />
+          <button type="button" class="col-filter-clear ${hasVal ? '' : 'hidden'}" data-col-filter-clear="${col.id}" title="${escapeHtml(t('table.colFilterClear'))}">×</button>
         </div>
       </th>`;
     }).join('')}</tr>`;
@@ -2557,7 +2796,7 @@ function renderPagesTable({ rebuildHeader = true } = {}) {
 
   const expandBtn = $('btnExpandAllTableHeadings');
   expandBtn.classList.toggle('active', state.expandAllTableHeadings);
-  expandBtn.textContent = state.expandAllTableHeadings ? 'H-Listen zu' : 'H-Listen';
+  expandBtn.textContent = state.expandAllTableHeadings ? t('filter.hListsCollapse') : t('filter.hLists');
 
   const filtered = getFilteredPages();
   const total = filtered.length;
@@ -2588,8 +2827,8 @@ function renderPagesTable({ rebuildHeader = true } = {}) {
 
   const from = total === 0 ? 0 : start + 1;
   const to = Math.min(start + state.pageSize, total);
-  $('paginationInfo').textContent = `${from}–${to} von ${total} Seiten`;
-  $('paginationPageLabel').textContent = `Seite ${state.page} / ${totalPages}`;
+  $('paginationInfo').textContent = t('pagination.range', { from, to, total });
+  $('paginationPageLabel').textContent = t('pagination.page', { cur: state.page, total: totalPages });
   $('btnPrevPage').disabled = state.page <= 1;
   $('btnNextPage').disabled = state.page >= totalPages;
 }
@@ -2646,54 +2885,79 @@ function renderAuditTab() {
   const c = state.currentCrawl;
   if (!c) return;
   const sum = computeClientAuditSummary(c);
-  const catNames = { seo: 'SEO', aeo: 'AEO / KI', hygiene: 'Hygiene', speed: 'Speed', mobile: 'Mobile', wcag: 'WCAG 2.2' };
+  const catNames = {
+    seo: t('audit.cat.seo').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'SEO',
+    aeo: 'AEO',
+    hygiene: t('audit.cat.hygiene').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Hygiene',
+    speed: t('audit.cat.speed').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Speed',
+    mobile: t('audit.cat.mobile').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Mobile',
+    wcag: 'WCAG 2.2'
+  };
 
-  $('auditSubtitle').textContent = `${sum.totalPages.toLocaleString('de-DE')} geprüfte Seiten auf ${c.origin.replace(/^https?:\/\//i, '')} – Gesamt-Score ${sum.overall}/100 (Note ${sum.grade}).`;
+  const host = c.origin.replace(/^https?:\/\//i, '');
+  const locale = getLanguage() === 'tr' ? 'tr-TR' : getLanguage() === 'de' ? 'de-DE' : 'en-US';
+  $('auditSubtitle').textContent = t('audit.subtitleStats', {
+    pages: sum.totalPages.toLocaleString(locale),
+    host,
+    score: sum.overall,
+    grade: sum.grade
+  });
 
   const ps = c.pageSpeedSummary;
   const psMode = ps?.mode || c.pageSpeedMode || 'all';
+  const sampleSize = c.pageSpeedSampleSize || ps?.pageCount || ps?.sampleCount || 10;
   const psModeLabel = psMode === 'sample'
-    ? `Sample ${c.pageSpeedSampleSize || ps?.pageCount || ps?.sampleCount || 10} (${ps?.pageCount || ps?.sampleCount || 0} von ${ps?.eligibleCount || '–'} gemessen)`
-    : `Alle Seiten (${ps?.pageCount || ps?.sampleCount || 0})`;
+    ? t('audit.ps.samplePages', {
+      size: sampleSize,
+      n: ps?.pageCount || ps?.sampleCount || 0,
+      eligible: ps?.eligibleCount ?? '–'
+    })
+    : t('audit.ps.allPages', { n: ps?.pageCount || ps?.sampleCount || 0 });
   const imgM = ps?.mobileImageKb;
   const imgD = ps?.desktopImageKb;
+  const kb = (n) => (Number.isFinite(n) ? `${n.toLocaleString(locale)} KB` : '–');
   const imgHint = (Number.isFinite(imgM) || Number.isFinite(imgD))
-    ? `<span title="Summe der im jeweiligen Viewport wirklich geladenen Bilder (nicht alle srcset-Stufen)">Bilder geladen M <b class="tabular">${Number.isFinite(imgM) ? `${imgM.toLocaleString('de-DE')} KB` : '–'}</b> / D <b class="tabular">${Number.isFinite(imgD) ? `${imgD.toLocaleString('de-DE')} KB` : '–'}</b></span>`
+    ? `<span title="${escapeHtml(t('audit.ps.hint'))}">${escapeHtml(t('audit.ps.imagesLoaded', { mobile: kb(imgM), desktop: kb(imgD) }))}</span>`
     : '';
   const pageSpeedBanner = ps
     ? `<div class="audit-pagespeed-banner" style="margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center">
-        <strong>PageSpeed</strong>
+        <strong>${escapeHtml(t('audit.ps.bannerTitle'))}</strong>
         <span class="pill ${psMode === 'sample' ? 'pill-gray' : 'pill-blue'}">${escapeHtml(psModeLabel)}</span>
-        <span>Gesamt <b class="tabular" style="color:${scoreColorHex(ps.overall)}">${ps.overall}</b></span>
-        <span>Mobile <b class="tabular" style="color:${scoreColorHex(ps.mobile)}">${ps.mobile}</b></span>
-        <span>Desktop <b class="tabular" style="color:${scoreColorHex(ps.desktop)}">${ps.desktop}</b></span>
+        <span>${escapeHtml(t('audit.ps.overall'))} <b class="tabular" style="color:${scoreColorHex(ps.overall)}">${ps.overall}</b></span>
+        <span>${escapeHtml(t('col.psMobile'))} <b class="tabular" style="color:${scoreColorHex(ps.mobile)}">${ps.mobile}</b></span>
+        <span>${escapeHtml(t('col.psDesktop'))} <b class="tabular" style="color:${scoreColorHex(ps.desktop)}">${ps.desktop}</b></span>
         ${imgHint}
-        <span class="muted small">60 % Mobile + 40 % Desktop · Bild-KB = geladen, nicht srcset-Inventar</span>
+        <span class="muted small">${escapeHtml(t('audit.ps.hint'))}</span>
       </div>`
     : '';
 
   const cats = [
-    { key: 'seo', label: 'SEO (25 %)', desc: 'Indexierbarkeit, Meta-Daten, Canonical, Sitemap, H1, Inhaltstiefe', val: sum.categories.seo },
-    { key: 'aeo', label: 'AEO / KI (15 %)', desc: 'JSON-LD Schema, H2-Gliederung, Frage-Überschriften, Zitierbarkeit', val: sum.categories.aeo },
-    { key: 'hygiene', label: 'Hygiene (15 %)', desc: 'H-Hierarchie, Redirect-Ketten, JSON-LD Gültigkeit, Tracking, URLs', val: sum.categories.hygiene },
-    { key: 'speed', label: 'Speed (15 %)', desc: c.pageSpeedSummary
-      ? `PageSpeed ${psModeLabel}: Gesamt ${c.pageSpeedSummary.overall} (M ${c.pageSpeedSummary.mobile} / D ${c.pageSpeedSummary.desktop})`
-      : 'PageSpeed Mobile/Desktop (nach Messung) bzw. TTFB/HTML/Scripts', val: sum.categories.speed },
-    { key: 'mobile', label: 'Mobile (15 %)', desc: 'Viewport, responsive Bilder, Touch-Icon, Open Graph', val: sum.categories.mobile },
-    { key: 'wcag', label: 'WCAG 2.2 (15 %)', desc: 'lang, Alt-Attribute, H-Struktur, Linktexte/Namen, iframe-title, main, tabindex', val: sum.categories.wcag }
+    { key: 'seo', label: t('audit.cat.seo'), desc: t('audit.cat.seoDesc'), val: sum.categories.seo },
+    { key: 'aeo', label: t('audit.cat.aeo'), desc: t('audit.cat.aeoDesc'), val: sum.categories.aeo },
+    { key: 'hygiene', label: t('audit.cat.hygiene'), desc: t('audit.cat.hygieneDesc'), val: sum.categories.hygiene },
+    { key: 'speed', label: t('audit.cat.speed'), desc: c.pageSpeedSummary
+      ? t('audit.cat.speedDescDone', {
+        mode: psModeLabel,
+        overall: c.pageSpeedSummary.overall,
+        mobile: c.pageSpeedSummary.mobile,
+        desktop: c.pageSpeedSummary.desktop
+      })
+      : t('audit.cat.speedDescPending'), val: sum.categories.speed },
+    { key: 'mobile', label: t('audit.cat.mobile'), desc: t('audit.cat.mobileDesc'), val: sum.categories.mobile },
+    { key: 'wcag', label: t('audit.cat.wcag'), desc: t('audit.cat.wcagDesc'), val: sum.categories.wcag }
   ];
 
   $('auditHeroGrid').innerHTML = `
     ${pageSpeedBanner}
     <div class="audit-overall-box">
-      <div class="kpi-label">Gesamt-Score</div>
+      <div class="kpi-label">${escapeHtml(t('audit.overallScore'))}</div>
       <div class="audit-big-num" style="color:${scoreColorHex(sum.overall)}">${sum.overall}</div>
-      <div class="audit-grade-pill" style="background:${scoreColorHex(sum.overall)}">Note ${escapeHtml(sum.grade)}</div>
+      <div class="audit-grade-pill" style="background:${scoreColorHex(sum.overall)}">${escapeHtml(t('audit.grade', { grade: sum.grade }))}</div>
       <div class="audit-dist-row tabular">
-        <span class="dist-badge dist-excellent"><span class="dist-dot"></span>Exzellent <b>${sum.distribution.excellent}</b></span>
-        <span class="dist-badge dist-good"><span class="dist-dot"></span>Gut <b>${sum.distribution.good}</b></span>
-        <span class="dist-badge dist-fair"><span class="dist-dot"></span>Mittel <b>${sum.distribution.fair}</b></span>
-        <span class="dist-badge dist-critical"><span class="dist-dot"></span>Kritisch <b>${sum.distribution.critical}</b></span>
+        <span class="dist-badge dist-excellent"><span class="dist-dot"></span>${escapeHtml(t('audit.dist.excellent'))} <b>${sum.distribution.excellent}</b></span>
+        <span class="dist-badge dist-good"><span class="dist-dot"></span>${escapeHtml(t('audit.dist.good'))} <b>${sum.distribution.good}</b></span>
+        <span class="dist-badge dist-fair"><span class="dist-dot"></span>${escapeHtml(t('audit.dist.fair'))} <b>${sum.distribution.fair}</b></span>
+        <span class="dist-badge dist-critical"><span class="dist-dot"></span>${escapeHtml(t('audit.dist.critical'))} <b>${sum.distribution.critical}</b></span>
       </div>
     </div>
     <div class="audit-cats-grid">
@@ -2712,17 +2976,17 @@ function renderAuditTab() {
 
   const issuesBody = $('auditTopIssuesBody');
   if (!sum.topIssues.length) {
-    issuesBody.innerHTML = `<tr><td colspan="4" class="empty-table">Keine Probleme gefunden – hervorragendes Ergebnis!</td></tr>`;
+    issuesBody.innerHTML = `<tr><td colspan="4" class="empty-table">${escapeHtml(t('audit.emptyIssues'))}</td></tr>`;
   } else {
     const catIcon = { seo: 'search', aeo: 'schema', hygiene: 'clipboard', speed: 'bolt', mobile: 'image', wcag: 'shield' };
     issuesBody.innerHTML = sum.topIssues.map((iss) => {
       const sevCls = iss.severity === 'critical' ? 'sev-crit' : iss.severity === 'warning' ? 'sev-warn' : 'sev-info';
-      const sevTxt = iss.severity === 'critical' ? 'Kritisch' : iss.severity === 'warning' ? 'Warnung' : 'Hinweis';
+      const sevTxt = iss.severity === 'critical' ? t('audit.sev.critical') : iss.severity === 'warning' ? t('audit.sev.warning') : t('audit.sev.info');
       const sevIcon = iss.severity === 'critical' ? 'alert' : iss.severity === 'warning' ? 'warn' : 'info';
       const catKey = iss.category || 'seo';
       const catCls = `cat-${['seo', 'aeo', 'hygiene', 'speed', 'mobile', 'wcag'].includes(catKey) ? catKey : 'seo'}`;
       return `
-        <tr class="issue-row-clickable" data-audit-issue="${escapeHtml(iss.code)}" title="Klicken für alle betroffenen Seiten & CSV-Download">
+        <tr class="issue-row-clickable" data-audit-issue="${escapeHtml(iss.code)}" title="${escapeHtml(t('audit.issueRowTitle'))}">
           <td><span class="sev-badge ${sevCls}">${uiIcon(sevIcon)}${sevTxt}</span></td>
           <td><span class="cat-badge ${catCls}">${uiIcon(catIcon[catKey] || 'code')}${escapeHtml(catNames[catKey] || catKey)}</span></td>
           <td><strong>${escapeHtml(iss.title)}</strong><div class="muted small" style="margin-top:2px">${escapeHtml(iss.reason)}</div></td>
@@ -2798,24 +3062,24 @@ function renderHeadingsTab() {
   const clean = pages.filter((p) => !p.headingIssues?.hasIssues).length;
 
   $('headingKpis').innerHTML = `
-    <div class="kpi-card"><div class="kpi-label">Saubere Struktur</div><div class="kpi-val ok">${clean}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Ohne H1</div><div class="kpi-val ${missingH1 ? 'err' : 'ok'}">${missingH1}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Mehrere H1</div><div class="kpi-val ${multipleH1 ? 'warn' : 'ok'}">${multipleH1}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Ebenen-Sprünge</div><div class="kpi-val ${skipped ? 'warn' : 'ok'}">${skipped}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Leere H-Tags</div><div class="kpi-val ${empty ? 'warn' : 'ok'}">${empty}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${escapeHtml(t('headings.kpi.clean'))}</div><div class="kpi-val ok">${clean}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${escapeHtml(t('headings.kpi.noH1'))}</div><div class="kpi-val ${missingH1 ? 'err' : 'ok'}">${missingH1}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${escapeHtml(t('headings.kpi.multiH1'))}</div><div class="kpi-val ${multipleH1 ? 'warn' : 'ok'}">${multipleH1}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${escapeHtml(t('headings.kpi.skipped'))}</div><div class="kpi-val ${skipped ? 'warn' : 'ok'}">${skipped}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${escapeHtml(t('headings.kpi.emptyTags'))}</div><div class="kpi-val ${empty ? 'warn' : 'ok'}">${empty}</div></div>
   `;
 
-  const filters = [
-    { id: 'all', label: `Alle (${pages.length})` },
-    { id: 'issues', label: `Mit Problemen (${pages.length - clean})` },
-    { id: 'missing_h1', label: `Ohne H1 (${missingH1})` },
-    { id: 'multiple_h1', label: `Mehrere H1 (${multipleH1})` },
-    { id: 'skipped', label: `Sprünge (${skipped})` },
-    { id: 'empty', label: `Leere Tags (${empty})` }
+  const headingFilterDefs = [
+    { id: 'all', key: 'filter.pill.all', n: pages.length },
+    { id: 'issues', key: 'filter.pill.issues', n: pages.length - clean },
+    { id: 'missing_h1', key: 'filter.pill.missingH1', n: missingH1 },
+    { id: 'multiple_h1', key: 'filter.pill.multipleH1', n: multipleH1 },
+    { id: 'skipped', key: 'filter.pill.skipped', n: skipped },
+    { id: 'empty', key: 'filter.pill.emptyTags', n: empty }
   ];
 
-  $('headingFilterPills').innerHTML = filters.map((f) =>
-    `<button class="inline-pill ${state.headingFilter === f.id ? 'active' : ''}" data-hfilter="${f.id}">${f.label}</button>`
+  $('headingFilterPills').innerHTML = headingFilterDefs.map((f) =>
+    `<button class="inline-pill ${state.headingFilter === f.id ? 'active' : ''}" data-hfilter="${f.id}">${escapeHtml(t(f.key, { n: f.n }))}</button>`
   ).join('');
 
   const q = state.headingSearch.trim().toLowerCase();
@@ -2832,11 +3096,11 @@ function renderHeadingsTab() {
     );
   });
 
-  $('btnToggleAllHeadings').textContent = state.headingsExpandedAll ? 'Alle zuklappen' : 'Alle aufklappen';
+  $('btnToggleAllHeadings').textContent = state.headingsExpandedAll ? t('headings.collapseAll') : t('headings.expandAll');
 
   const container = $('headingsList');
   if (!list.length) {
-    container.innerHTML = `<div class="empty-table">Keine Seiten entsprechen dem Filter.</div>`;
+    container.innerHTML = `<div class="empty-table">${escapeHtml(t('headings.emptyFilter'))}</div>`;
     return;
   }
 
@@ -2866,13 +3130,13 @@ function renderHeadingsTab() {
             <span class="h-mini">H4: ${c.h4}</span>
             <span class="h-mini">H5: ${c.h5}</span>
             <span class="h-mini">H6: ${c.h6}</span>
-            <button class="btn btn-outline btn-sm" data-open-drawer="${escapeHtml(p.url)}">Details</button>
+            <button class="btn btn-outline btn-sm" data-open-drawer="${escapeHtml(p.url)}">${escapeHtml(t('headings.details'))}</button>
           </div>
         </div>
         ${isExpanded ? `<div class="heading-tree-body">${renderHeadingTreeHtml(p)}</div>` : ''}
       </div>
     `;
-  }).join('') + (list.length > 200 ? `<div class="empty-table">Zeige erste 200 von ${list.length} Seiten. Nutze die Suche oder den CSV-Export für alle.</div>` : '');
+  }).join('') + (list.length > 200 ? `<div class="empty-table">${escapeHtml(t('headings.emptyTruncated', { n: list.length }))}</div>` : '');
 }
 
 /* ==================== TAB 3: LINK CHECK ==================== */
@@ -2885,18 +3149,24 @@ function renderLinksTab() {
   const internal = results.filter((r) => r.type === 'internal').length;
 
   $('linkCheckSubtitle').textContent = lc.status === 'completed'
-    ? `Geprüft am ${formatDate(lc.checkedAt)}: ${lc.total} eindeutige Links (${broken} defekt, ${external} extern, ${internal} intern).`
-    : 'Prüfe alle gefundenen internen & externen Links auf 404, Timeouts oder Serverfehler.';
+    ? t('links.subtitleDone', {
+      date: formatDate(lc.checkedAt),
+      total: lc.total,
+      broken,
+      external,
+      internal
+    })
+    : t('links.viewSubtitle');
 
-  const filters = [
-    { id: 'all', label: `Alle (${results.length})` },
-    { id: 'broken', label: `Defekt (${broken})` },
-    { id: 'external', label: `Extern (${external})` },
-    { id: 'internal', label: `Intern (${internal})` },
-    { id: 'ok', label: `OK (${results.length - broken})` }
+  const linkFilterDefs = [
+    { id: 'all', key: 'filter.pill.all', n: results.length },
+    { id: 'broken', key: 'filter.pill.broken', n: broken },
+    { id: 'external', key: 'filter.pill.external', n: external },
+    { id: 'internal', key: 'filter.pill.internal', n: internal },
+    { id: 'ok', key: 'filter.pill.ok', n: results.length - broken }
   ];
-  $('linkFilterPills').innerHTML = filters.map((f) =>
-    `<button class="inline-pill ${state.linkFilter === f.id ? 'active' : ''}" data-lfilter="${f.id}">${f.label}</button>`
+  $('linkFilterPills').innerHTML = linkFilterDefs.map((f) =>
+    `<button class="inline-pill ${state.linkFilter === f.id ? 'active' : ''}" data-lfilter="${f.id}">${escapeHtml(t(f.key, { n: f.n }))}</button>`
   ).join('');
 
   const q = state.linkSearch.trim().toLowerCase();
@@ -3056,13 +3326,13 @@ async function triggerLinkCheck(scope = 'all', crawlId = state.currentCrawl?.id)
   const btn2 = $('btnRunLinkCheck');
   btn1.disabled = true;
   btn2.disabled = true;
-  btn1.textContent = 'Prüfe…';
-  btn2.textContent = 'Prüfe Links…';
-  setJobProgressUi('links', { visible: true, phase: 'Sammle Links…', checked: 0, total: 0, indeterminate: true });
+  btn1.textContent = t('links.checking');
+  btn2.textContent = t('links.checkingLong');
+  setJobProgressUi('links', { visible: true, phase: t('links.phase'), checked: 0, total: 0, indeterminate: true });
   const stopPoll = startCheckProgressPoll(crawlId, 'links', (p) => {
     setJobProgressUi('links', {
       visible: true,
-      phase: p.phase || 'Prüfe Links…',
+      phase: p.phase || t('links.phase'),
       checked: p.checked || 0,
       total: p.total || 0,
       indeterminate: !(p.total > 0)
@@ -3078,25 +3348,25 @@ async function triggerLinkCheck(scope = 'all', crawlId = state.currentCrawl?.id)
     }
     setJobProgressUi('links', {
       visible: true,
-      phase: 'Fertig',
+      phase: t('job.done'),
       checked: linkCheck.checked || linkCheck.total || 0,
       total: linkCheck.total || 0
     });
     if (state.currentCrawl?.id === crawlId) {
       await loadCrawlById(crawlId);
     }
-    showToast(`Link-Check fertig: ${linkCheck.brokenCount} defekte Links gefunden.`);
+    showToast(t('toast.linkCheckDone', { broken: linkCheck.brokenCount }));
     resetUltraCheckState(crawlId);
   } catch (err) {
-    setJobProgressUi('links', { visible: true, phase: `Fehler: ${err.message}`, checked: 0, total: 0 });
-    showToast(`Link-Check Fehler: ${err.message}`);
+    setJobProgressUi('links', { visible: true, phase: t('job.error', { message: err.message }), checked: 0, total: 0 });
+    showToast(t('toast.linkCheckError', { message: err.message }));
     resetUltraCheckState(crawlId);
   } finally {
     stopPoll();
     btn1.disabled = false;
     btn2.disabled = false;
-    btn1.textContent = 'Links prüfen';
-    btn2.textContent = 'Link-Check starten';
+    btn1.textContent = t('links.check');
+    btn2.textContent = t('links.run');
     setTimeout(() => setJobProgressUi('links', { visible: false, phase: '' }), 1800);
   }
 }
@@ -3110,16 +3380,16 @@ function renderRedirectsTab() {
   const temp = checks.filter((r) => r.verdict === 'temp_redirect').length;
   const wrong = checks.filter((r) => r.verdict === 'wrong_target').length;
 
-  const filters = [
-    { id: 'all', label: `Alle (${checks.length})` },
-    { id: 'broken', label: `Defekt / Ohne Seite (${broken})` },
-    { id: 'ok_redirect', label: `301 OK (${ok})` },
-    { id: 'chain', label: `Ketten (${chains})` },
-    { id: 'temp_redirect', label: `Temporär 302 (${temp})` },
-    { id: 'wrong_target', label: `Falsches Ziel (${wrong})` }
+  const redirectFilterDefs = [
+    { id: 'all', key: 'filter.pill.all', n: checks.length },
+    { id: 'broken', key: 'filter.pill.redirectBroken', n: broken },
+    { id: 'ok_redirect', key: 'filter.pill.redirectOk', n: ok },
+    { id: 'chain', key: 'filter.pill.redirectChain', n: chains },
+    { id: 'temp_redirect', key: 'filter.pill.redirectTemp', n: temp },
+    { id: 'wrong_target', key: 'filter.pill.redirectWrong', n: wrong }
   ];
-  $('redirectFilterPills').innerHTML = filters.map((f) =>
-    `<button class="inline-pill ${state.redirectFilter === f.id ? 'active' : ''}" data-rfilter="${f.id}">${f.label}</button>`
+  $('redirectFilterPills').innerHTML = redirectFilterDefs.map((f) =>
+    `<button class="inline-pill ${state.redirectFilter === f.id ? 'active' : ''}" data-rfilter="${f.id}">${escapeHtml(t(f.key, { n: f.n }))}</button>`
   ).join('');
 
   const q = state.redirectSearch.trim().toLowerCase();
@@ -3205,7 +3475,7 @@ async function loadRedirectListFile(file, textareaId) {
   const textarea = $(textareaId);
   if (!file || !textarea) return;
   if (file.size > 8 * 1024 * 1024) {
-    showToast('Datei ist zu groß (max. 8 MB).');
+    showToast(t('toast.fileTooLarge'));
     return;
   }
   try {
@@ -3220,15 +3490,15 @@ async function loadRedirectListFile(file, textareaId) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showToast(data.error || 'Datei konnte nicht gelesen werden.');
+      showToast(data.error || t('toast.fileReadError'));
       return;
     }
     textarea.value = data.text || '';
     const count = parseRedirectLines(textarea.value).length;
-    showToast(`${file.name} geladen (${count} Zeilen erkannt).`);
+    showToast(t('toast.fileLoaded', { name: file.name, count }));
   } catch (err) {
     console.error('[redirect-import]', err);
-    showToast('Datei konnte nicht gelesen werden.');
+    showToast(t('toast.fileReadError'));
   }
 }
 
@@ -3239,15 +3509,15 @@ async function runRedirectCheck(options = {}) {
   const entries = options.entries ?? parseRedirectLines(redirectText);
   const oldSitemapUrl = options.oldSitemapUrl ?? $('oldSitemapUrlInput').value.trim();
   if (!entries.length && !oldSitemapUrl) {
-    showToast('Bitte alte URLs einfügen, CSV hochladen oder alte Sitemap-URL angeben.');
+    showToast(t('toast.redirectNeedInput'));
     return;
   }
   const btn = $('btnRunRedirectCheck');
   btn.disabled = true;
-  $('redirectCheckStatus').textContent = 'Prüfe Weiterleitungen…';
+  $('redirectCheckStatus').textContent = t('redirects.phase');
   setJobProgressUi('redirects', {
     visible: true,
-    phase: oldSitemapUrl ? 'Lade alte Sitemap…' : 'Prüfe Weiterleitungen…',
+    phase: oldSitemapUrl ? t('redirects.loadSitemap') : t('redirects.phase'),
     checked: 0,
     total: entries.length || 0,
     indeterminate: !entries.length
@@ -3255,7 +3525,7 @@ async function runRedirectCheck(options = {}) {
   const stopPoll = startCheckProgressPoll(crawlId, 'redirects', (p) => {
     setJobProgressUi('redirects', {
       visible: true,
-      phase: p.phase || 'Prüfe Weiterleitungen…',
+      phase: p.phase || t('redirects.phase'),
       checked: p.checked || 0,
       total: p.total || 0,
       indeterminate: !(p.total > 0)
@@ -3273,15 +3543,15 @@ async function runRedirectCheck(options = {}) {
     }
     setJobProgressUi('redirects', {
       visible: true,
-      phase: 'Fertig',
+      phase: t('job.done'),
       checked: redirectChecks.length,
       total: redirectChecks.length
     });
     $('redirectCheckStatus').textContent = `${redirectChecks.length} URLs geprüft.`;
-    showToast(`${redirectChecks.length} Redirects geprüft!`);
+    showToast(t('toast.redirectsChecked', { count: redirectChecks.length }));
   } catch (err) {
-    setJobProgressUi('redirects', { visible: true, phase: `Fehler: ${err.message}`, checked: 0, total: 0 });
-    $('redirectCheckStatus').textContent = `Fehler: ${err.message}`;
+    setJobProgressUi('redirects', { visible: true, phase: t('job.error', { message: err.message }), checked: 0, total: 0 });
+    $('redirectCheckStatus').textContent = t('job.error', { message: err.message });
     showToast(err.message);
   } finally {
     stopPoll();
@@ -3704,7 +3974,7 @@ function renderDrawerBody() {
     $('btnCopyHeadingsOutline')?.addEventListener('click', () => {
       const md = (page.headings || []).map((h) => `${'#'.repeat(h.level)} ${h.text || '(leer)'}`).join('\n');
       navigator.clipboard?.writeText(md);
-      showToast('H-Struktur als Markdown kopiert!');
+      showToast(t('toast.headingsCopied'));
     });
   } else if (state.drawerTab === 'seo') {
     const titleStatus = page.titleLength === 0 ? 'pill-red' : (page.titleLength <= 60 ? 'pill-green' : 'pill-amber');
@@ -3908,7 +4178,7 @@ function renderDrawerBody() {
         });
         page.note = note;
         renderPagesTable();
-        showToast('Notiz gespeichert!');
+        showToast(t('toast.noteSaved'));
       } catch (err) {
         showToast(err.message);
       }
@@ -3964,7 +4234,30 @@ function getSelectedConcurrency(selectId) {
 
 /* ==================== EVENT BINDINGS ==================== */
 function bindEvents() {
-  // Toggle custom max-pages input when "Eigene Anzahl..." is chosen
+  $('langDdBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wrap = $('langSwitcher');
+    if (wrap?.classList.contains('is-open')) closeLangDropdown();
+    else openLangDropdown();
+  });
+  $('langDdMenu')?.addEventListener('click', (e) => {
+    const opt = e.target.closest('.lang-dd-option');
+    if (!opt?.dataset.lang) return;
+    e.stopPropagation();
+    const next = opt.dataset.lang;
+    closeLangDropdown();
+    if (next === getLanguage()) return;
+    setLanguage(next);
+    refreshUiLanguage();
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#langSwitcher')) closeLangDropdown();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeLangDropdown();
+  });
+
+  // Toggle custom max-pages input when "Custom number…" is chosen
   const bindMaxPagesToggle = (selectId, customId) => {
     $(selectId).addEventListener('change', (e) => {
       const isCustom = e.target.value === 'custom';
@@ -3979,7 +4272,7 @@ function bindEvents() {
   const triggerUltraCheckFromTopbar = () => {
     const url = $('topUrlInput').value.trim() || state.currentCrawl?.startUrl || '';
     if (!url) {
-      showToast('Bitte zuerst eine Website-URL eingeben.');
+      showToast(t('toast.needUrl'));
       $('topUrlInput')?.focus();
       return;
     }
@@ -4047,7 +4340,7 @@ function bindEvents() {
     } else {
       if (state.visibleColumns.size <= 1) {
         cb.checked = true;
-        showToast('Mindestens eine Spalte muss sichtbar bleiben.');
+        showToast(t('toast.columnMinOne'));
         return;
       }
       state.visibleColumns.delete(colId);
@@ -4065,7 +4358,8 @@ function bindEvents() {
       saveVisibleColumns();
       renderColumnPicker();
       renderPagesTable();
-      showToast(`Spalten-Vorlage „${btn.textContent}“ aktiviert.`);
+      const presetName = btn.dataset.i18n ? t(btn.dataset.i18n) : btn.textContent;
+      showToast(t('toast.columnPreset', { name: presetName }));
     });
   });
 
@@ -4073,7 +4367,7 @@ function bindEvents() {
     state.columnWidths = {};
     saveColumnWidths();
     renderPagesTable();
-    showToast('Spaltenbreiten zurückgesetzt.');
+    showToast(t('toast.columnWidthsReset'));
   });
 
   // Expand/collapse all inline H-lists inside the unified table
@@ -4321,11 +4615,11 @@ function bindEvents() {
     const entries = parseRedirectLines(redirectText);
 
     if (!payload.url) {
-      showToast('Bitte zuerst eine Website-URL eingeben.');
+      showToast(t('toast.needUrl'));
       return;
     }
     if (!entries.length && !oldSitemapUrl) {
-      showToast('Bitte Redirect-URLs oder eine alte Sitemap-URL angeben.');
+      showToast(t('toast.ultraRedirectNeed'));
       return;
     }
 
@@ -4342,7 +4636,7 @@ function bindEvents() {
 
     state.activeTab = 'redirects';
     renderAll();
-    showToast('Ultra Check gestartet: Crawl + Redirect-Check laufen, Link-Check folgt automatisch.');
+    showToast(t('toast.ultraStarted'));
     void runRedirectCheck({ crawlId: crawl.id, entries, oldSitemapUrl, redirectText });
   });
 
@@ -4359,7 +4653,7 @@ function bindEvents() {
       await api(`/api/crawls/${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (state.currentCrawl?.id === id) state.currentCrawl = null;
       await refreshCrawlsList();
-      showToast('Crawl gelöscht.');
+      showToast(t('toast.crawlDeleted'));
       return;
     }
     // Fehler-Pill: Fehlerdetails des Crawls in einem Modal anzeigen
@@ -4377,7 +4671,7 @@ function bindEvents() {
   $('btnStopCrawl').addEventListener('click', async () => {
     if (!state.currentCrawl) return;
     await api(`/api/crawls/${encodeURIComponent(state.currentCrawl.id)}/stop`, { method: 'POST' });
-    showToast('Crawl wird gestoppt…');
+    showToast(t('toast.crawlStopping'));
   });
 
   $('btnRecrawl').addEventListener('click', () => {
@@ -4576,7 +4870,7 @@ function bindEvents() {
     if (!pageUrl) return;
     e.stopPropagation();
     if (pageUrl === state.drawerPageUrl) {
-      showToast('Der Link befindet sich auf dieser Seite — die Sektion steht im H-Baum-Tab direkt oberhalb.');
+      showToast(t('toast.linkOnSamePage'));
       return;
     }
     openDrawer(pageUrl, 'headings');
@@ -4634,7 +4928,7 @@ function bindEvents() {
         body: JSON.stringify({ trackers })
       });
       $('settingsModal').classList.add('hidden');
-      showToast('Tracking-Regeln gespeichert (gelten ab dem nächsten Crawl).');
+      showToast(t('toast.trackingRulesSaved'));
     } catch (err) {
       showToast(err.message);
     }
