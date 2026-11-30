@@ -1,6 +1,6 @@
 # Security Checklist (diff) — crawl-path-session-pagespeed
 
-- HEAD_SHA: pending-release-2.1.3
+- HEAD_SHA: fa4212c058d880c5ce862ad7b79a596cd6c91c3d
 - Mode: diff
 - Date: 2026-11-30
 

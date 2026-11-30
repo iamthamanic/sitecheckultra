@@ -1,6 +1,6 @@
 # Composition Gate: crawl-path-session-pagespeed
 
-- HEAD_SHA: pending-release-2.1.3 (updated at commit)
+- HEAD_SHA: fa4212c058d880c5ce862ad7b79a596cd6c91c3d (updated at commit)
 - Verdict: CLEAR
 - Date: 2026-11-30
 
