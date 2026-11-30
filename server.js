@@ -8,6 +8,8 @@ import { createPagePreview, resolvePreviewAuth } from './lib/page-preview.js';
 import { findLocalBrowserPath } from './lib/renderer.js';
 import { discoverSitemap } from './lib/sitemap.js';
 import { discoverSiteAssets } from './lib/branding.js';
+import { parseRedirectImportFile, REDIRECT_IMPORT_MAX_BYTES } from './lib/redirect-import.js';
+import { deleteSession, startLoginSession } from './lib/session-login.js';
 import { deleteCrawl, listCrawls, loadSettings, saveCrawl, saveSettings } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -269,6 +271,77 @@ app.put('/api/settings', async (req, res) => {
   }
 });
 
+// Login-Formular → Session-Cookies (RAM, TTL 2h; Passwort wird nicht gespeichert)
+// Engeres Limit zusätzlich zum globalen API-Rate-Limit (Playwright ist teuer).
+const sessionLoginAttempts = new Map();
+app.post('/api/session/login', async (req, res) => {
+  try {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    let bucket = sessionLoginAttempts.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + 60 * 1000 };
+      sessionLoginAttempts.set(ip, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > 10) {
+      return res.status(429).json({ error: 'Zu viele Login-Versuche. Bitte kurz warten.' });
+    }
+
+    const loginUrl = String(req.body?.loginUrl || '').trim();
+    const username = String(req.body?.username || '');
+    const password = String(req.body?.password || '');
+    const basicAuth = req.body?.basicAuth && typeof req.body.basicAuth === 'object'
+      ? {
+          username: String(req.body.basicAuth.username || '').slice(0, 320),
+          password: String(req.body.basicAuth.password || '').slice(0, 320)
+        }
+      : null;
+    const result = await startLoginSession({ loginUrl, username, password, basicAuth });
+    res.json(result);
+  } catch (err) {
+    const status = Number(err?.status) || 400;
+    console.error('[session-login]', err?.message || err);
+    res.status(status).json({ error: err?.message || 'Login fehlgeschlagen.' });
+  }
+});
+
+app.delete('/api/session/:id', (req, res) => {
+  const id = String(req.params.id || '');
+  if (!id || id.length > 128) return res.status(400).json({ error: 'Ungültige Session-ID.' });
+  deleteSession(id);
+  res.json({ ok: true });
+});
+
+// Redirect-Liste aus CSV / TXT / XLS / XLSX / PDF → Text für die Textarea
+app.post('/api/redirects/parse-file', async (req, res) => {
+  try {
+    const filename = String(req.body?.filename || '').slice(0, 240);
+    const contentBase64 = String(req.body?.contentBase64 || '');
+    if (!filename || !contentBase64) {
+      return res.status(400).json({ error: 'Datei fehlt.' });
+    }
+    let buffer;
+    try {
+      buffer = Buffer.from(contentBase64, 'base64');
+    } catch {
+      return res.status(400).json({ error: 'Datei konnte nicht gelesen werden.' });
+    }
+    if (!buffer.length) {
+      return res.status(400).json({ error: 'Die Datei ist leer.' });
+    }
+    if (buffer.length > REDIRECT_IMPORT_MAX_BYTES) {
+      return res.status(400).json({ error: 'Datei ist zu groß (max. 8 MB).' });
+    }
+    const text = await parseRedirectImportFile({ filename, buffer });
+    res.json({ text, filename });
+  } catch (err) {
+    const status = Number(err?.status) || 400;
+    console.error('[redirect-import]', err?.message || err);
+    res.status(status).json({ error: err?.message || 'Datei konnte nicht gelesen werden.' });
+  }
+});
+
 // List saved crawls
 app.get('/api/crawls', async (_req, res) => {
   const crawls = await listCrawls();
@@ -294,8 +367,24 @@ app.post('/api/crawls', async (req, res) => {
     }
     
     // Mode-Validierung
-    if (mode && !['site', 'single'].includes(mode)) {
+    if (mode && !['site', 'single', 'path'].includes(mode)) {
       return res.status(400).json({ error: 'Ungültiger Crawl-Modus.' });
+    }
+
+    if (req.body?.sessionId != null && typeof req.body.sessionId !== 'string') {
+      return res.status(400).json({ error: 'Ungültige Session-ID.' });
+    }
+    if (typeof req.body?.sessionId === 'string' && req.body.sessionId.length > 128) {
+      return res.status(400).json({ error: 'Session-ID zu lang.' });
+    }
+    if (req.body?.pageSpeedMode != null && !['all', 'sample'].includes(req.body.pageSpeedMode)) {
+      return res.status(400).json({ error: 'Ungültiger PageSpeed-Modus.' });
+    }
+    if (req.body?.pageSpeedSampleSize != null && req.body.pageSpeedSampleSize !== '') {
+      const n = Number(req.body.pageSpeedSampleSize);
+      if (!Number.isFinite(n) || n < 0 || n > 50) {
+        return res.status(400).json({ error: 'PageSpeed-Sample-Größe muss zwischen 0 und 50 liegen.' });
+      }
     }
     
     // RenderMode-Validierung
@@ -475,7 +564,8 @@ app.get('/api/crawls/:id/check-progress', validateCrawlId, (req, res) => {
 app.post('/api/crawls/:id/check-links', validateCrawlId, async (req, res) => {
   try {
     const { scope = 'all', auth = null } = req.body || {};
-    const result = await crawlManager.runLinkCheck(req.params.id, { scope, auth });
+    const resolvedAuth = await crawlManager.resolveAuthAsync(req.params.id, auth);
+    const result = await crawlManager.runLinkCheck(req.params.id, { scope, auth: resolvedAuth });
     res.json({ linkCheck: result });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -486,6 +576,7 @@ app.post('/api/crawls/:id/check-links', validateCrawlId, async (req, res) => {
 app.post('/api/crawls/:id/check-redirects', validateCrawlId, async (req, res) => {
   try {
     const { entries = [], oldSitemapUrl = '', auth = null } = req.body || {};
+    const resolvedAuth = await crawlManager.resolveAuthAsync(req.params.id, auth);
     let allEntries = Array.isArray(entries) ? [...entries] : [];
 
     if (oldSitemapUrl && oldSitemapUrl.trim()) {
@@ -498,7 +589,7 @@ app.post('/api/crawls/:id/check-redirects', validateCrawlId, async (req, res) =>
       });
       const smUrl = oldSitemapUrl.trim();
       const smOrigin = new URL(smUrl).origin;
-      const discovered = await discoverSitemap(smOrigin, auth, [smUrl], 3000);
+      const discovered = await discoverSitemap(smOrigin, resolvedAuth, [smUrl], 3000);
       for (const u of discovered.sitemapMap.keys()) {
         allEntries.push({ oldUrl: u });
       }
@@ -510,7 +601,7 @@ app.post('/api/crawls/:id/check-redirects', validateCrawlId, async (req, res) =>
 
     const results = await crawlManager.runRedirectCheck(req.params.id, {
       entries: allEntries,
-      auth
+      auth: resolvedAuth
     });
     res.json({ redirectChecks: results });
   } catch (err) {

@@ -1,0 +1,41 @@
+appRoot: .
+
+devCommand: node server.js
+devUrl: http://localhost:3456
+
+checksCommand: npm run verify
+e2eCommand: ""
+
+styleguide: ""
+roadmap: .qa/design/product-roadmap.md
+designDir: .qa/design
+acceptanceDir: .qa/acceptance
+evidenceDir: .qa/evidence
+
+locale: de
+
+typedStrict:
+  languages: []
+
+security:
+  launchChecklist: optional
+
+testGate:
+  always:
+    - verify
+  never:
+    - aiReview
+
+viewports:
+  - name: mobile
+    width: 390
+    height: 844
+  - name: desktop
+    width: 1280
+    height: 720
+
+navigation:
+  - Seiten
+  - Audit
+  - Links
+  - Redirects

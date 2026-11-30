@@ -4,7 +4,7 @@
 
 Ein lokales Tool zum Crawlen und Analysieren von Websites. Prüft Indexierung, Canonicals, Redirects, H-Baum, Schema, Tracking, Links, Geschwindigkeit, Mobile-Optimierung und Barrierefreiheit nach WCAG 2.2 (W3C Recommendation).
 
-![Site Check Ultra](https://img.shields.io/badge/version-2.1.0-blue)
+![Site Check Ultra](https://img.shields.io/badge/version-2.1.3-blue)
 ![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-green)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
