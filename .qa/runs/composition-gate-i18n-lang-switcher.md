@@ -1,6 +1,6 @@
 # Composition Gate: i18n-lang-switcher
 
-- HEAD_SHA: pending (stamped on commit)
+- HEAD_SHA: 46a5ca9113027d07da5fb601978996348f59b86d
 - Verdict: CLEAR
 - Date: 2026-11-30
 
