@@ -5,7 +5,7 @@ function safeSiteAsset(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '';
 }
 
-const STORAGE_COLS_KEY = 'site_checker_visible_columns_v5';
+const STORAGE_COLS_KEY = 'site_checker_visible_columns_v6';
 const STORAGE_WIDTHS_KEY = 'site_checker_column_widths_v1';
 
 // ==================== ROUTING SYSTEM ====================
@@ -108,8 +108,142 @@ const state = {
   drawerFocus: null,
   sse: null,
   settings: { trackers: [] },
-  lastAuth: null
+  lastAuth: null,
+  sessionId: null,
+  sessionMeta: null,
+  ultraCheck: null
 };
+
+function crawlModeLabel(mode) {
+  if (mode === 'single') return 'Einzel-URL';
+  if (mode === 'path') return 'Pfad + Unterseiten';
+  return 'Ganze Website';
+}
+
+function syncSessionUi() {
+  const active = Boolean(state.sessionId);
+  const label = state.sessionMeta?.domain
+    ? `Eingeloggt · ${state.sessionMeta.domain}`
+    : 'Eingeloggt';
+  for (const id of ['quickSessionPill', 'modalSessionPill']) {
+    const el = $(id);
+    if (!el) continue;
+    el.textContent = label;
+    el.classList.toggle('hidden', !active);
+  }
+  for (const id of ['btnQuickSessionClear', 'btnModalSessionClear']) {
+    $(id)?.classList.toggle('hidden', !active);
+  }
+  const statusText = active
+    ? `Session aktiv (${state.sessionMeta?.cookieCount || '?'} Cookies)`
+    : '';
+  for (const id of ['quickSessionStatus', 'modalSessionStatus']) {
+    const el = $(id);
+    if (el && !el.dataset.busy) el.textContent = statusText;
+  }
+}
+
+function ensureHttpsUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
+}
+
+function normalizeLoginUrlInput(inputEl) {
+  if (!inputEl) return '';
+  const next = ensureHttpsUrl(inputEl.value);
+  if (next && next !== inputEl.value.trim()) inputEl.value = next;
+  return next || inputEl.value.trim();
+}
+
+function bindPasswordToggles(root = document) {
+  root.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+    if (btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', () => {
+      const input = $(btn.dataset.togglePassword);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
+      btn.title = show ? 'Passwort verbergen' : 'Passwort anzeigen';
+      btn.querySelector('.eye-open')?.classList.toggle('hidden', show);
+      btn.querySelector('.eye-off')?.classList.toggle('hidden', !show);
+    });
+  });
+}
+
+async function startSessionFromUi(prefix) {
+  const loginInput = $(`${prefix}SessionLoginUrl`);
+  const loginUrl =
+    normalizeLoginUrlInput(loginInput)
+    || ensureHttpsUrl($('topUrlInput')?.value)
+    || ensureHttpsUrl($('quickUrlInput')?.value)
+    || ensureHttpsUrl($('modalUrlInput')?.value)
+    || '';
+  const username = $(`${prefix}SessionUser`)?.value || '';
+  const password = $(`${prefix}SessionPass`)?.value || '';
+  const statusEl = $(`${prefix}SessionStatus`);
+  const btn = prefix === 'quick' ? $('btnQuickSessionStart') : $('btnModalSessionStart');
+  const basicUser = prefix === 'quick' ? $('quickAuthUser')?.value : $('modalAuthUser')?.value;
+  const basicPass = prefix === 'quick' ? $('quickAuthPass')?.value : $('modalAuthPass')?.value;
+
+  if (!loginUrl) {
+    showToast('Bitte Login-URL angeben.');
+    return;
+  }
+  if (!username || !password) {
+    showToast('Bitte Account und Passwort eingeben.');
+    return;
+  }
+
+  if (statusEl) {
+    statusEl.dataset.busy = '1';
+    statusEl.textContent = 'Logge ein…';
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const body = { loginUrl, username, password };
+    if (basicUser || basicPass) {
+      body.basicAuth = { username: basicUser || '', password: basicPass || '' };
+    }
+    const data = await api('/api/session/login', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    state.sessionId = data.sessionId;
+    state.sessionMeta = {
+      domain: data.domain,
+      finalUrl: data.finalUrl,
+      cookieCount: data.cookieCount
+    };
+    syncSessionUi();
+    showToast(`Session gestartet für ${data.domain}`);
+  } catch (err) {
+    showToast(err.message || 'Login fehlgeschlagen.');
+    if (statusEl) statusEl.textContent = err.message || 'Login fehlgeschlagen.';
+  } finally {
+    if (statusEl) delete statusEl.dataset.busy;
+    if (btn) btn.disabled = false;
+    syncSessionUi();
+  }
+}
+
+async function clearSessionFromUi() {
+  const id = state.sessionId;
+  state.sessionId = null;
+  state.sessionMeta = null;
+  syncSessionUi();
+  if (id) {
+    try {
+      await api(`/api/session/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch {
+      /* ignore */
+    }
+  }
+  showToast('Session beendet.');
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -428,6 +562,91 @@ async function api(path, options = {}) {
   return data;
 }
 
+function parsePageSpeedSelect(raw) {
+  const value = String(raw || 'sample-10');
+  if (value === 'all') return { pageSpeedMode: 'all', pageSpeedSampleSize: 0 };
+  const match = /^sample-(\d+)$/.exec(value);
+  if (match) {
+    return {
+      pageSpeedMode: 'sample',
+      pageSpeedSampleSize: Math.min(50, Math.max(1, Number(match[1]) || 10))
+    };
+  }
+  // Legacy: "sample" ohne Zahl
+  if (value === 'sample') return { pageSpeedMode: 'sample', pageSpeedSampleSize: 10 };
+  return { pageSpeedMode: 'sample', pageSpeedSampleSize: 10 };
+}
+
+function pageSpeedSelectValue(mode, sampleSize) {
+  if (mode === 'all') return 'all';
+  const n = Number(sampleSize) || 10;
+  if (n <= 5) return 'sample-5';
+  if (n <= 10) return 'sample-10';
+  return 'sample-20';
+}
+
+function getTopbarCrawlPayload() {
+  const pageSpeed = parsePageSpeedSelect($('modalPageSpeedMode')?.value);
+  return {
+    url: $('topUrlInput').value.trim(),
+    mode: $('modalMode').value || 'site',
+    renderMode: $('modalRenderMode').value || 'auto',
+    maxPages: getSelectedMaxPages('modalMaxPages', 'modalMaxPagesCustom'),
+    concurrency: getSelectedConcurrency('modalConcurrency'),
+    useSitemap: $('modalUseSitemap').checked,
+    followLinks: $('modalFollowLinks').checked,
+    ...pageSpeed,
+    auth: ($('modalAuthUser').value || $('modalAuthPass').value)
+      ? { username: $('modalAuthUser').value, password: $('modalAuthPass').value }
+      : state.lastAuth,
+    sessionId: state.sessionId || undefined
+  };
+}
+
+function renderPageSpeedCell(page, kind) {
+  const ps = page?.pageSpeed;
+  if (!ps) return '<span class="muted">–</span>';
+  if (ps.measured === false || (ps.mode === 'sample' && !ps.measured && ps.overall == null)) {
+    return '<span class="pill pill-gray" title="PageSpeed nur als Sample gemessen – diese Seite wurde nicht einzeln geprüft">Sample</span>';
+  }
+  let score = null;
+  if (kind === 'mobile') score = ps.mobile?.score;
+  else if (kind === 'desktop') score = ps.desktop?.score;
+  else score = ps.overall;
+  if (score == null || !Number.isFinite(Number(score))) {
+    return ps.mode === 'sample'
+      ? '<span class="pill pill-gray" title="PageSpeed-Sample">Sample</span>'
+      : '<span class="muted">–</span>';
+  }
+  const pill = renderScorePill(score, null, page.url);
+  if (ps.mode === 'sample' && ps.measured) {
+    return `<span title="Einzeln gemessen (Teil des Samples)">${pill}</span>`;
+  }
+  return pill;
+}
+
+function syncUltraRedirectInputsFromMain() {
+  $('ultraRedirectUrlsInput').value = $('redirectUrlsInput').value || '';
+  $('ultraOldSitemapUrlInput').value = $('oldSitemapUrlInput').value || '';
+}
+
+function syncMainRedirectInputs({ redirectText = '', oldSitemapUrl = '' }) {
+  $('redirectUrlsInput').value = redirectText;
+  $('oldSitemapUrlInput').value = oldSitemapUrl;
+}
+
+function openUltraCheckModal() {
+  syncUltraRedirectInputsFromMain();
+  $('ultraCheckModal').classList.remove('hidden');
+}
+
+function resetUltraCheckState(crawlId = null) {
+  if (!state.ultraCheck) return;
+  if (!crawlId || state.ultraCheck.crawlId === crawlId) {
+    state.ultraCheck = null;
+  }
+}
+
 /* ==================== UNIFIED TABLE COLUMN REGISTRY ==================== */
 function scoreClass(score) {
   if (score >= 88) return 's-high';
@@ -739,16 +958,44 @@ const TABLE_COLUMNS = [
   {
     id: 'audit_speed',
     group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
-    label: 'Speed Score',
-    header: 'SPEED',
-    defaultVisible: false,
-    defaultWidth: 74,
+    label: 'PageSpeed Gesamt',
+    header: 'PS GESAMT',
+    defaultVisible: true,
+    defaultWidth: 88,
     sortable: true,
     numeric: true,
     drawerTab: 'audit',
     drawerFocus: 'audit-score',
-    sortValue: (p) => Number(p.audit?.categories?.speed ?? 0),
-    render: (p) => renderScorePill(p.audit?.categories?.speed ?? 0, null, p.url)
+    sortValue: (p) => Number(p.pageSpeed?.overall ?? (p.pageSpeed?.measured === false ? -2 : p.audit?.categories?.speed ?? -1)),
+    render: (p) => renderPageSpeedCell(p, 'overall')
+  },
+  {
+    id: 'pagespeed_mobile',
+    group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
+    label: 'PageSpeed Mobile',
+    header: 'PS MOBILE',
+    defaultVisible: true,
+    defaultWidth: 88,
+    sortable: true,
+    numeric: true,
+    drawerTab: 'audit',
+    drawerFocus: 'audit-score',
+    sortValue: (p) => Number(p.pageSpeed?.mobile?.score ?? (p.pageSpeed?.measured === false ? -2 : -1)),
+    render: (p) => renderPageSpeedCell(p, 'mobile')
+  },
+  {
+    id: 'pagespeed_desktop',
+    group: 'Audit Score (SEO · AEO · Hygiene · Speed · Mobile · WCAG 2.2)',
+    label: 'PageSpeed Desktop',
+    header: 'PS DESKTOP',
+    defaultVisible: true,
+    defaultWidth: 96,
+    sortable: true,
+    numeric: true,
+    drawerTab: 'audit',
+    drawerFocus: 'audit-score',
+    sortValue: (p) => Number(p.pageSpeed?.desktop?.score ?? (p.pageSpeed?.measured === false ? -2 : -1)),
+    render: (p) => renderPageSpeedCell(p, 'desktop')
   },
   {
     id: 'audit_mobile',
@@ -1154,10 +1401,10 @@ const TABLE_COLUMNS = [
   {
     id: 'response_time',
     group: 'SEO, Schema & Technik',
-    label: 'Ladezeit (ms)',
-    header: 'ZEIT',
+    label: 'Crawlzeit (ms)',
+    header: 'CRAWLZEIT',
     defaultVisible: false,
-    defaultWidth: 95,
+    defaultWidth: 100,
     sortable: true,
     drawerTab: 'audit',
     drawerFocus: 'audit-score',
@@ -1307,7 +1554,7 @@ function getColumnPresetIds(presetName) {
   const allCols = getAllTableColumns();
   const hIds = allCols.filter((c) => /^h\d+$/.test(c.id)).map((c) => c.id);
   const slotIds = allCols.filter((c) => /^h\d+_\d+$/.test(c.id)).map((c) => c.id);
-  if (presetName === 'audit') return ['site', 'full_url', 'status', 'audit_score', 'audit_seo', 'audit_aeo', 'audit_hygiene', 'audit_speed', 'audit_mobile', 'audit_wcag', 'audit_reason'];
+  if (presetName === 'audit') return ['site', 'full_url', 'status', 'audit_score', 'audit_seo', 'audit_aeo', 'audit_hygiene', 'audit_speed', 'pagespeed_mobile', 'pagespeed_desktop', 'audit_mobile', 'audit_wcag', 'audit_reason'];
   if (presetName === 'headings') return ['full_url', 'path', 'status', 'h_outline', ...hIds];
   if (presetName === 'headings_slots') return ['full_url', 'path', 'status', ...(slotIds.length ? slotIds : hIds)];
   if (presetName === 'compact') return ['site', 'full_url', 'path', 'status', 'index', 'follow', 'robots_txt', 'sitemap', 'sitemap_lastmod', 'canonical', 'redirect', 'h_counts', 'schema', 'tracking', 'links', 'last_modified'];
@@ -1668,7 +1915,7 @@ function renderRecentCrawlsOnWelcome() {
           ${crawlAvatarHtml(c)}
           <div class="recent-crawl-content">
             <strong class="recent-crawl-url" title="${escapeHtml(c.startUrl)}">${escapeHtml(c.startUrl)}</strong>
-            <div class="recent-crawl-meta">${liveCount.toLocaleString('de-DE')} ${liveCount === 1 ? 'Seite' : 'Seiten'} · ${c.mode === 'single' ? 'Einzel-URL' : 'Ganze Website'} · Render: ${escapeHtml(c.renderMode)}</div>
+            <div class="recent-crawl-meta">${liveCount.toLocaleString('de-DE')} ${liveCount === 1 ? 'Seite' : 'Seiten'} · ${crawlModeLabel(c.mode)} · Render: ${escapeHtml(c.renderMode)}</div>
             <div class="recent-crawl-times">
               <span title="Crawl gestartet">${formatDate(c.createdAt)} · Start ${formatClock(c.createdAt)}</span>
               <span title="Crawl beendet">${timeLabel} ${formatClock(c.finishedAt)}</span>
@@ -1767,8 +2014,10 @@ async function startNewCrawl(payload) {
     renderAll();
     attachSse(crawl.id);
     showToast('Crawl gestartet – suche alle URLs der Seite…');
+    return crawl;
   } catch (err) {
     showToast(err.message);
+    return null;
   }
 }
 
@@ -1816,7 +2065,7 @@ function attachSse(crawlId) {
     // Meta-Zeile mit der LIVE erfassten Seitenzahl aktualisieren (statt 0 während des Laufs)
     const meta = card.querySelector('.recent-crawl-meta');
     if (meta && liveCount !== null) {
-      meta.textContent = `${liveCount.toLocaleString('de-DE')} ${liveCount === 1 ? 'Seite' : 'Seiten'} · ${crawl.mode === 'single' ? 'Einzel-URL' : 'Ganze Website'} · Render: ${escapeHtml(crawl.renderMode || 'auto')}`;
+      meta.textContent = `${liveCount.toLocaleString('de-DE')} ${liveCount === 1 ? 'Seite' : 'Seiten'} · ${crawlModeLabel(crawl.mode)} · Render: ${escapeHtml(crawl.renderMode || 'auto')}`;
     }
     const badge = card.querySelector('.toolbar-actions > .pill');
     if (badge) badge.textContent = `Läuft ${pct}%`;
@@ -1860,6 +2109,13 @@ function attachSse(crawlId) {
       }
       await refreshCrawlsList(crawlId);
       showToast(data.phase || 'Crawl abgeschlossen!');
+      if (state.ultraCheck?.crawlId === crawlId && state.ultraCheck.pendingLinkCheck) {
+        state.ultraCheck.pendingLinkCheck = false;
+        state.activeTab = 'links';
+        renderAll();
+        showToast('Crawl fertig — Link-Check startet automatisch…');
+        void triggerLinkCheck('all', crawlId);
+      }
     }
   };
 
@@ -2257,16 +2513,35 @@ function renderAuditTab() {
 
   $('auditSubtitle').textContent = `${sum.totalPages.toLocaleString('de-DE')} geprüfte Seiten auf ${c.origin.replace(/^https?:\/\//i, '')} – Gesamt-Score ${sum.overall}/100 (Note ${sum.grade}).`;
 
+  const ps = c.pageSpeedSummary;
+  const psMode = ps?.mode || c.pageSpeedMode || 'all';
+  const psModeLabel = psMode === 'sample'
+    ? `Sample ${c.pageSpeedSampleSize || ps?.pageCount || ps?.sampleCount || 10} (${ps?.pageCount || ps?.sampleCount || 0} von ${ps?.eligibleCount || '–'} gemessen)`
+    : `Alle Seiten (${ps?.pageCount || ps?.sampleCount || 0})`;
+  const pageSpeedBanner = ps
+    ? `<div class="audit-pagespeed-banner" style="margin:0 0 14px;padding:10px 12px;border:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px;align-items:center">
+        <strong>PageSpeed</strong>
+        <span class="pill ${psMode === 'sample' ? 'pill-gray' : 'pill-blue'}">${escapeHtml(psModeLabel)}</span>
+        <span>Gesamt <b class="tabular" style="color:${scoreColorHex(ps.overall)}">${ps.overall}</b></span>
+        <span>Mobile <b class="tabular" style="color:${scoreColorHex(ps.mobile)}">${ps.mobile}</b></span>
+        <span>Desktop <b class="tabular" style="color:${scoreColorHex(ps.desktop)}">${ps.desktop}</b></span>
+        <span class="muted small">60 % Mobile + 40 % Desktop</span>
+      </div>`
+    : '';
+
   const cats = [
     { key: 'seo', label: 'SEO (25 %)', desc: 'Indexierbarkeit, Meta-Daten, Canonical, Sitemap, H1, Inhaltstiefe', val: sum.categories.seo },
     { key: 'aeo', label: 'AEO / KI (15 %)', desc: 'JSON-LD Schema, H2-Gliederung, Frage-Überschriften, Zitierbarkeit', val: sum.categories.aeo },
     { key: 'hygiene', label: 'Hygiene (15 %)', desc: 'H-Hierarchie, Redirect-Ketten, JSON-LD Gültigkeit, Tracking, URLs', val: sum.categories.hygiene },
-    { key: 'speed', label: 'Speed (15 %)', desc: 'Antwortzeit (TTFB), HTML-Größe, Anzahl externer Scripts', val: sum.categories.speed },
+    { key: 'speed', label: 'Speed (15 %)', desc: c.pageSpeedSummary
+      ? `PageSpeed ${psModeLabel}: Gesamt ${c.pageSpeedSummary.overall} (M ${c.pageSpeedSummary.mobile} / D ${c.pageSpeedSummary.desktop})`
+      : 'PageSpeed Mobile/Desktop (nach Messung) bzw. TTFB/HTML/Scripts', val: sum.categories.speed },
     { key: 'mobile', label: 'Mobile (15 %)', desc: 'Viewport, responsive Bilder, Touch-Icon, Open Graph', val: sum.categories.mobile },
     { key: 'wcag', label: 'WCAG 2.2 (15 %)', desc: 'lang, Alt-Attribute, H-Struktur, Linktexte/Namen, iframe-title, main, tabindex', val: sum.categories.wcag }
   ];
 
   $('auditHeroGrid').innerHTML = `
+    ${pageSpeedBanner}
     <div class="audit-overall-box">
       <div class="kpi-label">Gesamt-Score</div>
       <div class="audit-big-num" style="color:${scoreColorHex(sum.overall)}">${sum.overall}</div>
@@ -2632,8 +2907,8 @@ function startCheckProgressPoll(crawlId, type, onTick) {
   };
 }
 
-async function triggerLinkCheck(scope = 'all') {
-  if (!state.currentCrawl) return;
+async function triggerLinkCheck(scope = 'all', crawlId = state.currentCrawl?.id) {
+  if (!crawlId) return;
   const btn1 = $('btnCheckLinks');
   const btn2 = $('btnRunLinkCheck');
   btn1.disabled = true;
@@ -2641,7 +2916,7 @@ async function triggerLinkCheck(scope = 'all') {
   btn1.textContent = 'Prüfe…';
   btn2.textContent = 'Prüfe Links…';
   setJobProgressUi('links', { visible: true, phase: 'Sammle Links…', checked: 0, total: 0, indeterminate: true });
-  const stopPoll = startCheckProgressPoll(state.currentCrawl.id, 'links', (p) => {
+  const stopPoll = startCheckProgressPoll(crawlId, 'links', (p) => {
     setJobProgressUi('links', {
       visible: true,
       phase: p.phase || 'Prüfe Links…',
@@ -2651,22 +2926,28 @@ async function triggerLinkCheck(scope = 'all') {
     });
   });
   try {
-    const { linkCheck } = await api(`/api/crawls/${encodeURIComponent(state.currentCrawl.id)}/check-links`, {
+    const { linkCheck } = await api(`/api/crawls/${encodeURIComponent(crawlId)}/check-links`, {
       method: 'POST',
       body: JSON.stringify({ scope, auth: state.lastAuth })
     });
-    state.currentCrawl.linkCheck = linkCheck;
+    if (state.currentCrawl?.id === crawlId) {
+      state.currentCrawl.linkCheck = linkCheck;
+    }
     setJobProgressUi('links', {
       visible: true,
       phase: 'Fertig',
       checked: linkCheck.checked || linkCheck.total || 0,
       total: linkCheck.total || 0
     });
-    await loadCrawlById(state.currentCrawl.id);
+    if (state.currentCrawl?.id === crawlId) {
+      await loadCrawlById(crawlId);
+    }
     showToast(`Link-Check fertig: ${linkCheck.brokenCount} defekte Links gefunden.`);
+    resetUltraCheckState(crawlId);
   } catch (err) {
     setJobProgressUi('links', { visible: true, phase: `Fehler: ${err.message}`, checked: 0, total: 0 });
     showToast(`Link-Check Fehler: ${err.message}`);
+    resetUltraCheckState(crawlId);
   } finally {
     stopPoll();
     btn1.disabled = false;
@@ -2768,10 +3049,52 @@ function parseRedirectLines(text) {
   return entries;
 }
 
-async function runRedirectCheck() {
-  if (!state.currentCrawl) return;
-  const entries = parseRedirectLines($('redirectUrlsInput').value);
-  const oldSitemapUrl = $('oldSitemapUrlInput').value.trim();
+function bytesToBase64(bytes) {
+  const chunk = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function loadRedirectListFile(file, textareaId) {
+  const textarea = $(textareaId);
+  if (!file || !textarea) return;
+  if (file.size > 8 * 1024 * 1024) {
+    showToast('Datei ist zu groß (max. 8 MB).');
+    return;
+  }
+  try {
+    const buffer = new Uint8Array(await file.arrayBuffer());
+    const res = await fetch('/api/redirects/parse-file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: file.name,
+        contentBase64: bytesToBase64(buffer)
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || 'Datei konnte nicht gelesen werden.');
+      return;
+    }
+    textarea.value = data.text || '';
+    const count = parseRedirectLines(textarea.value).length;
+    showToast(`${file.name} geladen (${count} Zeilen erkannt).`);
+  } catch (err) {
+    console.error('[redirect-import]', err);
+    showToast('Datei konnte nicht gelesen werden.');
+  }
+}
+
+async function runRedirectCheck(options = {}) {
+  const crawlId = options.crawlId || state.currentCrawl?.id;
+  if (!crawlId) return;
+  const redirectText = options.redirectText ?? $('redirectUrlsInput').value;
+  const entries = options.entries ?? parseRedirectLines(redirectText);
+  const oldSitemapUrl = options.oldSitemapUrl ?? $('oldSitemapUrlInput').value.trim();
   if (!entries.length && !oldSitemapUrl) {
     showToast('Bitte alte URLs einfügen, CSV hochladen oder alte Sitemap-URL angeben.');
     return;
@@ -2786,7 +3109,7 @@ async function runRedirectCheck() {
     total: entries.length || 0,
     indeterminate: !entries.length
   });
-  const stopPoll = startCheckProgressPoll(state.currentCrawl.id, 'redirects', (p) => {
+  const stopPoll = startCheckProgressPoll(crawlId, 'redirects', (p) => {
     setJobProgressUi('redirects', {
       visible: true,
       phase: p.phase || 'Prüfe Weiterleitungen…',
@@ -2796,13 +3119,15 @@ async function runRedirectCheck() {
     });
   });
   try {
-    const { redirectChecks } = await api(`/api/crawls/${encodeURIComponent(state.currentCrawl.id)}/check-redirects`, {
+    const { redirectChecks } = await api(`/api/crawls/${encodeURIComponent(crawlId)}/check-redirects`, {
       method: 'POST',
       body: JSON.stringify({ entries, oldSitemapUrl, auth: state.lastAuth })
     });
-    state.currentCrawl.redirectChecks = redirectChecks;
-    renderHeaderState();
-    renderRedirectsTab();
+    if (state.currentCrawl?.id === crawlId) {
+      state.currentCrawl.redirectChecks = redirectChecks;
+      renderHeaderState();
+      renderRedirectsTab();
+    }
     setJobProgressUi('redirects', {
       visible: true,
       phase: 'Fertig',
@@ -3469,23 +3794,21 @@ function bindEvents() {
   bindMaxPagesToggle('quickMaxPages', 'quickMaxPagesCustom');
   bindMaxPagesToggle('modalMaxPages', 'modalMaxPagesCustom');
 
-  // Top inline URL form (1-click full site crawl!)
+  // Topbar form: Enter / Ultra Check both open the ultra orchestration flow
+  const triggerUltraCheckFromTopbar = () => {
+    const url = $('topUrlInput').value.trim() || state.currentCrawl?.startUrl || '';
+    if (!url) {
+      showToast('Bitte zuerst eine Website-URL eingeben.');
+      $('topUrlInput')?.focus();
+      return;
+    }
+    $('topUrlInput').value = url;
+    openUltraCheckModal();
+  };
+
   $('topCrawlForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const url = $('topUrlInput').value.trim();
-    if (!url) return;
-    startNewCrawl({
-      url,
-      mode: $('modalMode').value || 'site',
-      renderMode: $('modalRenderMode').value || 'auto',
-      maxPages: getSelectedMaxPages('modalMaxPages', 'modalMaxPagesCustom'),
-      concurrency: getSelectedConcurrency('modalConcurrency'),
-      useSitemap: $('modalUseSitemap').checked,
-      followLinks: $('modalFollowLinks').checked,
-      auth: ($('modalAuthUser').value || $('modalAuthPass').value)
-        ? { username: $('modalAuthUser').value, password: $('modalAuthPass').value }
-        : state.lastAuth
-    });
+    triggerUltraCheckFromTopbar();
   });
 
   $('btnCrawlOptions').addEventListener('click', () => {
@@ -3773,9 +4096,11 @@ function bindEvents() {
       concurrency: getSelectedConcurrency('quickConcurrency'),
       useSitemap: $('quickUseSitemap').checked,
       followLinks: $('quickFollowLinks').checked,
+      ...parsePageSpeedSelect($('quickPageSpeedMode')?.value),
       auth: ($('quickAuthUser').value || $('quickAuthPass').value)
         ? { username: $('quickAuthUser').value, password: $('quickAuthPass').value }
-        : null
+        : null,
+      sessionId: state.sessionId || undefined
     });
   });
 
@@ -3790,10 +4115,54 @@ function bindEvents() {
       concurrency: getSelectedConcurrency('modalConcurrency'),
       useSitemap: $('modalUseSitemap').checked,
       followLinks: $('modalFollowLinks').checked,
+      ...parsePageSpeedSelect($('modalPageSpeedMode')?.value),
       auth: ($('modalAuthUser').value || $('modalAuthPass').value)
         ? { username: $('modalAuthUser').value, password: $('modalAuthPass').value }
-        : null
+        : null,
+      sessionId: state.sessionId || undefined
     });
+  });
+
+  $('btnQuickSessionStart')?.addEventListener('click', () => startSessionFromUi('quick'));
+  $('btnModalSessionStart')?.addEventListener('click', () => startSessionFromUi('modal'));
+  $('btnQuickSessionClear')?.addEventListener('click', () => clearSessionFromUi());
+  $('btnModalSessionClear')?.addEventListener('click', () => clearSessionFromUi());
+  bindPasswordToggles();
+  for (const id of ['quickSessionLoginUrl', 'modalSessionLoginUrl']) {
+    $(id)?.addEventListener('blur', (e) => normalizeLoginUrlInput(e.target));
+  }
+
+  $('ultraCheckForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = getTopbarCrawlPayload();
+    const redirectText = $('ultraRedirectUrlsInput').value;
+    const oldSitemapUrl = $('ultraOldSitemapUrlInput').value.trim();
+    const entries = parseRedirectLines(redirectText);
+
+    if (!payload.url) {
+      showToast('Bitte zuerst eine Website-URL eingeben.');
+      return;
+    }
+    if (!entries.length && !oldSitemapUrl) {
+      showToast('Bitte Redirect-URLs oder eine alte Sitemap-URL angeben.');
+      return;
+    }
+
+    syncMainRedirectInputs({ redirectText, oldSitemapUrl });
+    $('ultraCheckModal').classList.add('hidden');
+
+    const crawl = await startNewCrawl(payload);
+    if (!crawl?.id) return;
+
+    state.ultraCheck = {
+      crawlId: crawl.id,
+      pendingLinkCheck: true
+    };
+
+    state.activeTab = 'redirects';
+    renderAll();
+    showToast('Ultra Check gestartet: Crawl + Redirect-Check laufen, Link-Check folgt automatisch.');
+    void runRedirectCheck({ crawlId: crawl.id, entries, oldSitemapUrl, redirectText });
   });
 
   // Crawl switcher & Welcome recent crawls
@@ -3840,7 +4209,11 @@ function bindEvents() {
       concurrency: state.currentCrawl.concurrency || 'auto',
       useSitemap: state.currentCrawl.useSitemap,
       followLinks: state.currentCrawl.followLinks,
-      auth: state.lastAuth
+      ...parsePageSpeedSelect(
+        pageSpeedSelectValue(state.currentCrawl.pageSpeedMode, state.currentCrawl.pageSpeedSampleSize)
+      ),
+      auth: state.lastAuth,
+      sessionId: state.sessionId || undefined
     });
   });
 
@@ -3973,9 +4346,13 @@ function bindEvents() {
   $('redirectCsvFile').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    $('redirectUrlsInput').value = text;
-    showToast(`${file.name} geladen (${parseRedirectLines(text).length} Zeilen erkannt).`);
+    await loadRedirectListFile(file, 'redirectUrlsInput');
+    e.target.value = '';
+  });
+  $('ultraRedirectFile').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await loadRedirectListFile(file, 'ultraRedirectUrlsInput');
     e.target.value = '';
   });
   $('btnRunRedirectCheck').addEventListener('click', runRedirectCheck);
@@ -4108,6 +4485,7 @@ function bindEvents() {
       }
       closeDrawer();
       $('newCrawlModal').classList.add('hidden');
+      $('ultraCheckModal').classList.add('hidden');
       $('settingsModal').classList.add('hidden');
       $('columnPickerPopover').classList.add('hidden');
     }

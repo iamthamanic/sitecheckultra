@@ -215,6 +215,7 @@ body {
   background: rgba(255, 255, 255, 0.1);
 }
 
+
 .crawl-switcher select {
   height: 30px;
   background: rgba(255, 255, 255, 0.08);
@@ -1018,6 +1019,110 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.field-label-row > span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.file-btn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.auth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: min(100%, 320px);
+}
+
+.session-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #62c073;
+  background: rgba(98, 192, 115, 0.12);
+  border: 1px solid rgba(98, 192, 115, 0.35);
+  vertical-align: middle;
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap input {
+  width: 100%;
+  padding-right: 38px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.password-toggle:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.password-toggle .hidden {
+  display: none;
 }
 
 .field input[type="text"],
@@ -2371,12 +2476,21 @@ body.is-col-resizing {
 
 .modal-header h2 { font-size: 15.5px; font-weight: 700; }
 
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
 .modal-body {
   padding: 18px 20px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-height: 0;
+  flex: 1;
 }
 
 .modal-grid-2 {
@@ -2392,6 +2506,7 @@ body.is-col-resizing {
   justify-content: flex-end;
   gap: 8px;
   background: #121212;
+  flex-shrink: 0;
 }
 
 .rules-editor {
@@ -2545,6 +2660,102 @@ select:focus-visible {
   border-color: #80bdff;
   transform: none;
   box-shadow: 0 0 0 1px rgba(82, 168, 255, 0.3);
+}
+
+/* Ultra Check — primary topbar CTA with shimmer sweep + glow pulse
+   (after .btn-primary so dark-tech flat styles do not wipe the effect) */
+.btn.btn-primary.btn-ultra-check {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  z-index: 0;
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 4px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: linear-gradient(135deg, #1f6fd6 0%, var(--accent) 48%, var(--accent-hover) 100%);
+  color: #06111b;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 0 0 1px rgba(82, 168, 255, 0.35),
+    0 0 14px rgba(82, 168, 255, 0.45),
+    0 0 28px rgba(31, 111, 214, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  animation: ultra-check-glow 2.4s ease-in-out infinite;
+}
+
+.btn.btn-primary.btn-ultra-check::before {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  z-index: -1;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0.08) 58%,
+    transparent 68%
+  );
+  transform: translateX(-45%) skewX(-18deg);
+  animation: ultra-check-shimmer 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.btn.btn-primary.btn-ultra-check::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 48%);
+  pointer-events: none;
+}
+
+.btn.btn-primary.btn-ultra-check:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3d8ef0 0%, var(--accent-hover) 50%, #b3d9ff 100%);
+  color: #000000;
+  border-color: var(--accent-hover);
+  transform: none;
+  box-shadow:
+    0 0 0 1px rgba(128, 189, 255, 0.55),
+    0 0 18px rgba(82, 168, 255, 0.65),
+    0 0 36px rgba(31, 111, 214, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.btn.btn-primary.btn-ultra-check:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 1px rgba(82, 168, 255, 0.4),
+    0 0 10px rgba(82, 168, 255, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+@keyframes ultra-check-shimmer {
+  0% { transform: translateX(-55%) skewX(-18deg); opacity: 0.55; }
+  35% { opacity: 1; }
+  55%, 100% { transform: translateX(55%) skewX(-18deg); opacity: 0.35; }
+}
+
+@keyframes ultra-check-glow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(82, 168, 255, 0.32),
+      0 0 12px rgba(82, 168, 255, 0.38),
+      0 0 24px rgba(31, 111, 214, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(128, 189, 255, 0.55),
+      0 0 20px rgba(82, 168, 255, 0.7),
+      0 0 40px rgba(31, 111, 214, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  }
 }
 
 .btn-dark {

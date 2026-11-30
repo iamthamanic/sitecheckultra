@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=dark-tech-9" />
+    <link rel="stylesheet" href="/styles.css?v=dark-tech-17" />
 </head>
 <body>
   <div id="app">
@@ -25,9 +25,9 @@
         <span class="url-globe" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         </span>
-        <input type="text" id="topUrlInput" placeholder="Website-URL eingeben (z. B. https://deine-seite.de)…" autocomplete="off" required />
+        <input type="text" id="topUrlInput" placeholder="Website-URL eingeben (z. B. https://deine-seite.de)…" autocomplete="off" />
         <button type="button" class="topbar-opt-btn" id="btnCrawlOptions" title="Crawl-Optionen (Rendering, Max. Seiten, Geschwindigkeit, Passwortschutz)">Optionen</button>
-        <button type="submit" class="btn btn-primary btn-xs">Prüfen</button>
+        <button type="submit" class="btn btn-primary btn-xs btn-ultra-check" id="btnUltraCheck" title="Ultra Check starten">Ultra Check</button>
       </form>
 
       <div class="topbar-right">
@@ -173,6 +173,7 @@
                   <span>Crawl-Modus</span>
                   <select id="quickMode">
                     <option value="site" selected>Ganze Website (alle URLs)</option>
+                    <option value="path">Dieser Pfad + Unterseiten</option>
                     <option value="single">Nur diese eine URL</option>
                   </select>
                 </label>
@@ -210,6 +211,16 @@
                     <option value="16">Schonend (16× parallel)</option>
                   </select>
                 </label>
+
+                <label class="field">
+                  <span>PageSpeed</span>
+                  <select id="quickPageSpeedMode" title="PageSpeed: Sample oder jede Seite messen">
+                    <option value="sample-5">Sample 5 (schnell)</option>
+                    <option value="sample-10" selected>Sample 10 (Standard)</option>
+                    <option value="sample-20">Sample 20 (mehr Details)</option>
+                    <option value="all">Jede Seite (langsam)</option>
+                  </select>
+                </label>
               </div>
 
               <div class="quick-footer-row">
@@ -218,19 +229,51 @@
                   <label class="check-label"><input type="checkbox" id="quickFollowLinks" checked /> Internen Links folgen</label>
                 </div>
 
-                <details class="auth-details-inline">
-                  <summary>Staging / Passwortschutz (Basic Auth)</summary>
-                  <div class="auth-grid">
-                    <label class="field">
-                      <span>Benutzername</span>
-                      <input type="text" id="quickAuthUser" autocomplete="off" placeholder="staging" />
-                    </label>
-                    <label class="field">
-                      <span>Passwort</span>
-                      <input type="password" id="quickAuthPass" autocomplete="off" placeholder="••••••••" />
-                    </label>
-                  </div>
-                </details>
+                <div class="auth-stack">
+                  <details class="auth-details-inline">
+                    <summary>Staging / Passwortschutz (Basic Auth)</summary>
+                    <div class="auth-grid">
+                      <label class="field">
+                        <span>Benutzername</span>
+                        <input type="text" id="quickAuthUser" autocomplete="off" placeholder="staging" />
+                      </label>
+                      <label class="field">
+                        <span>Passwort</span>
+                        <input type="password" id="quickAuthPass" autocomplete="off" placeholder="••••••••" />
+                      </label>
+                    </div>
+                  </details>
+                  <details class="auth-details-inline" id="quickSessionDetails">
+                    <summary>Login / Session <span class="session-pill hidden" id="quickSessionPill">Eingeloggt</span></summary>
+                    <div class="session-panel">
+                      <label class="field">
+                        <span>Login-URL</span>
+                        <input type="text" id="quickSessionLoginUrl" autocomplete="off" placeholder="https://deine-seite.de/login" />
+                      </label>
+                      <div class="auth-grid">
+                        <label class="field">
+                          <span>Account</span>
+                          <input type="text" id="quickSessionUser" autocomplete="off" placeholder="user@firma.de" />
+                        </label>
+                        <label class="field">
+                          <span>Passwort</span>
+                          <div class="password-wrap">
+                            <input type="password" id="quickSessionPass" autocomplete="off" placeholder="••••••••" />
+                            <button type="button" class="password-toggle" data-toggle-password="quickSessionPass" aria-label="Passwort anzeigen" title="Passwort anzeigen">
+                              <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                              <svg class="eye-off hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                            </button>
+                          </div>
+                        </label>
+                      </div>
+                      <div class="session-actions">
+                        <button type="button" class="btn btn-primary btn-xs" id="btnQuickSessionStart">Session starten</button>
+                        <button type="button" class="btn btn-outline btn-xs hidden" id="btnQuickSessionClear">Session beenden</button>
+                        <span class="muted small" id="quickSessionStatus"></span>
+                      </div>
+                    </div>
+                  </details>
+                </div>
               </div>
             </form>
           </div>
@@ -425,8 +468,8 @@
               </div>
               <div class="toolbar-actions">
                 <label class="btn btn-outline btn-xs file-btn">
-                  CSV / TXT hochladen
-                  <input type="file" id="redirectCsvFile" accept=".csv,.txt" hidden />
+                  CSV / Excel / PDF / TXT
+                  <input type="file" id="redirectCsvFile" accept=".csv,.txt,.xlsx,.xls,.pdf,text/csv,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
                 </label>
                 <button class="btn btn-outline btn-xs" id="btnExportRedirectsCsv">Redirects CSV</button>
                 <button class="btn btn-excel btn-xs" id="btnExportRedirectsXlsx">Redirects Excel</button>
@@ -579,6 +622,7 @@
             <span>Crawl-Modus</span>
             <select id="modalMode">
               <option value="site">Ganze Website (alle URLs finden)</option>
+              <option value="path">Dieser Pfad + Unterseiten</option>
               <option value="single">Nur diese eine URL</option>
             </select>
           </label>
@@ -623,6 +667,16 @@
           <label class="check-label"><input type="checkbox" id="modalFollowLinks" checked /> Internen Links folgen</label>
         </div>
 
+        <label class="field">
+          <span>PageSpeed</span>
+          <select id="modalPageSpeedMode" title="PageSpeed: Sample oder jede Seite messen">
+            <option value="sample-5">Sample 5 (schnell)</option>
+            <option value="sample-10" selected>Sample 10 (Standard)</option>
+            <option value="sample-20">Sample 20 (mehr Details)</option>
+            <option value="all">Jede Seite (langsam)</option>
+          </select>
+        </label>
+
         <details class="auth-details">
           <summary>Staging-Passwortschutz (HTTP Basic Auth) – optional</summary>
           <div class="auth-grid">
@@ -634,6 +688,37 @@
               <span>Passwort</span>
               <input type="password" id="modalAuthPass" autocomplete="off" />
             </label>
+          </div>
+        </details>
+
+        <details class="auth-details" id="modalSessionDetails">
+          <summary>Login / Session <span class="session-pill hidden" id="modalSessionPill">Eingeloggt</span></summary>
+          <div class="session-panel">
+            <label class="field">
+              <span>Login-URL</span>
+              <input type="text" id="modalSessionLoginUrl" autocomplete="off" placeholder="https://deine-seite.de/login" />
+            </label>
+            <div class="auth-grid">
+              <label class="field">
+                <span>Account</span>
+                <input type="text" id="modalSessionUser" autocomplete="off" placeholder="user@firma.de" />
+              </label>
+              <label class="field">
+                <span>Passwort</span>
+                <div class="password-wrap">
+                  <input type="password" id="modalSessionPass" autocomplete="off" placeholder="••••••••" />
+                  <button type="button" class="password-toggle" data-toggle-password="modalSessionPass" aria-label="Passwort anzeigen" title="Passwort anzeigen">
+                    <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="eye-off hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  </button>
+                </div>
+              </label>
+            </div>
+            <div class="session-actions">
+              <button type="button" class="btn btn-primary btn-xs" id="btnModalSessionStart">Session starten</button>
+              <button type="button" class="btn btn-outline btn-xs hidden" id="btnModalSessionClear">Session beenden</button>
+              <span class="muted small" id="modalSessionStatus"></span>
+            </div>
           </div>
         </details>
 
@@ -669,9 +754,46 @@
     </div>
   </div>
 
+  <!-- Modal: Ultra Check -->
+  <div class="modal-backdrop hidden" id="ultraCheckModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Ultra Check</h2>
+        <button class="btn-close" data-close-modal="ultraCheckModal">×</button>
+      </div>
+      <form id="ultraCheckForm" class="modal-form">
+        <div class="modal-body">
+          <p class="muted">
+            Startet Crawl, Redirect-Check und danach automatisch den Link-Check. Vorhandene Redirect-Eingaben werden hier übernommen.
+          </p>
+
+          <div class="field">
+            <span class="field-label-row">
+              <span>Alte URLs für Redirect-Check</span>
+              <label class="btn btn-outline btn-xs file-btn">
+                CSV / Excel / PDF / TXT
+                <input type="file" id="ultraRedirectFile" accept=".csv,.txt,.xlsx,.xls,.pdf,text/csv,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+              </label>
+            </span>
+            <textarea id="ultraRedirectUrlsInput" rows="5" placeholder="/alte-seite&#10;/alter-beitrag;/neuer-beitrag&#10;https://example.com/legacy-url"></textarea>
+          </div>
+
+          <label class="field">
+            <span>Oder alte Sitemap-URL</span>
+            <input type="text" id="ultraOldSitemapUrlInput" placeholder="https://alt.deine-seite.de/sitemap.xml" />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="ultraCheckModal">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Ultra Check starten</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast"></div>
 
-    <script type="module" src="/app.js?v=dark-tech-8"></script>
+    <script type="module" src="/app.js?v=dark-tech-17"></script>
 </body>
 </html>
