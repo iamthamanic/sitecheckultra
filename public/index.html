@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=dark-tech-17" />
+    <link rel="stylesheet" href="/styles.css?v=dark-tech-22" />
 </head>
 <body>
   <div id="app">
@@ -170,7 +170,7 @@
 
               <div class="quick-options-grid">
                 <label class="field">
-                  <span>Crawl-Modus</span>
+                  <span data-setting-tip="mode">Crawl-Modus</span>
                   <select id="quickMode">
                     <option value="site" selected>Ganze Website (alle URLs)</option>
                     <option value="path">Dieser Pfad + Unterseiten</option>
@@ -179,7 +179,7 @@
                 </label>
 
                 <label class="field">
-                  <span>Rendering</span>
+                  <span data-setting-tip="rendering">Rendering</span>
                   <select id="quickRenderMode">
                     <option value="auto" selected>Auto (Schnell + JS-Fallback)</option>
                     <option value="fast">Schnell (nur HTML)</option>
@@ -188,7 +188,7 @@
                 </label>
 
                 <label class="field">
-                  <span>Max. Seiten</span>
+                  <span data-setting-tip="maxPages">Max. Seiten</span>
                   <select id="quickMaxPages">
                     <option value="0" selected>Alle (ohne Limit)</option>
                     <option value="100">100 Seiten</option>
@@ -202,7 +202,7 @@
                 </label>
 
                 <label class="field">
-                  <span>Geschwindigkeit</span>
+                  <span data-setting-tip="speed">Geschwindigkeit</span>
                   <select id="quickConcurrency">
                     <option value="auto" selected>Auto (Automatisch max. Speed)</option>
                     <option value="48">Turbo (48× parallel)</option>
@@ -213,8 +213,8 @@
                 </label>
 
                 <label class="field">
-                  <span>PageSpeed</span>
-                  <select id="quickPageSpeedMode" title="PageSpeed: Sample oder jede Seite messen">
+                  <span data-setting-tip="pagespeed">PageSpeed</span>
+                  <select id="quickPageSpeedMode">
                     <option value="sample-5">Sample 5 (schnell)</option>
                     <option value="sample-10" selected>Sample 10 (Standard)</option>
                     <option value="sample-20">Sample 20 (mehr Details)</option>
@@ -231,7 +231,7 @@
 
                 <div class="auth-stack">
                   <details class="auth-details-inline">
-                    <summary>Staging / Passwortschutz (Basic Auth)</summary>
+                    <summary>Staging / Passwortschutz (Basic Auth) <span data-setting-tip="basicAuth"></span></summary>
                     <div class="auth-grid">
                       <label class="field">
                         <span>Benutzername</span>
@@ -244,7 +244,7 @@
                     </div>
                   </details>
                   <details class="auth-details-inline" id="quickSessionDetails">
-                    <summary>Login / Session <span class="session-pill hidden" id="quickSessionPill">Eingeloggt</span></summary>
+                    <summary>Login / Session <span data-setting-tip="session"></span> <span class="session-pill hidden" id="quickSessionPill">Eingeloggt</span></summary>
                     <div class="session-panel">
                       <label class="field">
                         <span>Login-URL</span>
@@ -619,7 +619,7 @@
 
         <div class="modal-grid-2">
           <label class="field">
-            <span>Crawl-Modus</span>
+            <span data-setting-tip="mode">Crawl-Modus</span>
             <select id="modalMode">
               <option value="site">Ganze Website (alle URLs finden)</option>
               <option value="path">Dieser Pfad + Unterseiten</option>
@@ -627,7 +627,7 @@
             </select>
           </label>
           <label class="field">
-            <span>Rendering</span>
+            <span data-setting-tip="rendering">Rendering</span>
             <select id="modalRenderMode">
               <option value="auto">Auto (Schnell + JS-Fallback)</option>
               <option value="fast">Schnell (nur HTML)</option>
@@ -638,7 +638,7 @@
 
         <div class="modal-grid-2">
           <label class="field">
-            <span>Max. Seiten</span>
+            <span data-setting-tip="maxPages">Max. Seiten</span>
             <select id="modalMaxPages">
               <option value="0" selected>Alle (ohne Limit)</option>
               <option value="100">100 Seiten</option>
@@ -651,7 +651,7 @@
             <input type="number" id="modalMaxPagesCustom" class="hidden" value="1000" min="1" placeholder="Anzahl Seiten" style="margin-top:4px" />
           </label>
           <label class="field">
-            <span>Geschwindigkeit</span>
+            <span data-setting-tip="speed">Geschwindigkeit</span>
             <select id="modalConcurrency">
               <option value="auto" selected>Auto (Automatisch max. Speed – Empfohlen)</option>
               <option value="48">Turbo (48× parallel)</option>
@@ -668,8 +668,8 @@
         </div>
 
         <label class="field">
-          <span>PageSpeed</span>
-          <select id="modalPageSpeedMode" title="PageSpeed: Sample oder jede Seite messen">
+          <span data-setting-tip="pagespeed">PageSpeed</span>
+          <select id="modalPageSpeedMode">
             <option value="sample-5">Sample 5 (schnell)</option>
             <option value="sample-10" selected>Sample 10 (Standard)</option>
             <option value="sample-20">Sample 20 (mehr Details)</option>
@@ -678,7 +678,7 @@
         </label>
 
         <details class="auth-details">
-          <summary>Staging-Passwortschutz (HTTP Basic Auth) – optional</summary>
+          <summary>Staging-Passwortschutz (HTTP Basic Auth) – optional <span data-setting-tip="basicAuth"></span></summary>
           <div class="auth-grid">
             <label class="field">
               <span>Benutzername</span>
@@ -692,7 +692,7 @@
         </details>
 
         <details class="auth-details" id="modalSessionDetails">
-          <summary>Login / Session <span class="session-pill hidden" id="modalSessionPill">Eingeloggt</span></summary>
+          <summary>Login / Session <span data-setting-tip="session"></span> <span class="session-pill hidden" id="modalSessionPill">Eingeloggt</span></summary>
           <div class="session-panel">
             <label class="field">
               <span>Login-URL</span>
@@ -794,6 +794,6 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast"></div>
 
-    <script type="module" src="/app.js?v=dark-tech-17"></script>
+    <script type="module" src="/app.js?v=dark-tech-22"></script>
 </body>
 </html>

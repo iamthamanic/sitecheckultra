@@ -4,7 +4,7 @@
 
 Ein lokales Tool zum Crawlen und Analysieren von Websites. Prüft Indexierung, Canonicals, Redirects, H-Baum, Schema, Tracking, Links, Geschwindigkeit, Mobile-Optimierung und Barrierefreiheit nach WCAG 2.2 (W3C Recommendation).
 
-![Site Check Ultra](https://img.shields.io/badge/version-2.1.3-blue)
+![Site Check Ultra](https://img.shields.io/badge/version-2.1.4-blue)
 ![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-green)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -26,7 +26,7 @@ Das war's! Der Server startet automatisch und öffnet deinen Browser.
 - **SEO (25%)** – Title, Meta, Canonicals, Indexierung
 - **AEO / KI (15%)** – Schema.org, Open Graph, JSON-LD
 - **Hygiene (15%)** – Redirects, Broken Links, Tracking
-- **Speed (15%)** – TTFB, Payload-Größe, External Scripts
+- **Speed (15%)** – PageSpeed Mobile/Desktop, geladene Bild-Bytes (Image Weight), TTFB/HTML-Heuristik
 - **Mobile (15%)** – Viewport, Responsive Images, Touch Icons
 - **WCAG 2.2 (15%)** – lang, Alt-Attribute, Überschriften, Linktexte/Namen, iframe-title, main, tabindex
 
@@ -101,10 +101,12 @@ Der Server läuft auf `http://localhost:3456` (oder nächster freier Port).
 Gib die URL deiner Website ein (z.B. `https://example.com`) und klicke auf **"Seite scannen"**.
 
 ### 3. Optionen konfigurieren
-- **Crawl-Modus**: Ganze Website oder nur eine URL
+- **Crawl-Modus**: Ganze Website, Pfad + Unterseiten, oder nur eine URL
 - **Rendering**: Auto (schnell), Nur HTML, oder Browser-Rendering
 - **Max. Seiten**: Limit für die Anzahl der zu crawlenden Seiten
 - **Geschwindigkeit**: Anzahl paralleler Requests
+- **PageSpeed**: Sample (5/10/20) oder jede Seite – inkl. geladener Bild-Bytes pro Viewport
+- **Login / Session** & Basic Auth: geschützte Bereiche / Staging
 
 ### 4. Ergebnisse analysieren
 - **Tabelle**: Alle Seiten mit Status, Title, Meta, H1-H6, Score
