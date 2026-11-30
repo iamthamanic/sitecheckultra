@@ -1,6 +1,6 @@
 # Composition Gate: pagespeed-image-weight
 
-- HEAD_SHA: e3794d070420c9c061b618ed271166393d244a97
+- HEAD_SHA: 82d4496310f35921b5e18dff22fef586b76c1396
 - Verdict: CLEAR
 - Date: 2026-11-30
 

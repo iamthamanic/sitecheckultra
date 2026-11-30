@@ -54,7 +54,7 @@ PageSpeed soll die **tatsächlich geladenen** Bild-Bytes pro Viewport (Mobile/De
 - Limits: Cross-Origin ohne Content-Length kann Bytes unterzählen; CSS-Backgrounds außerhalb `resourceType=image`/`initiatorType=img` nicht erfasst
 
 ## Composition Gate
-- HEAD_SHA: e3794d070420c9c061b618ed271166393d244a97
+- HEAD_SHA: 82d4496310f35921b5e18dff22fef586b76c1396
 - Verdict: CLEAR
 - Proof: `.qa/runs/composition-gate-pagespeed-image-weight.md`
 - Skip reason: n/a
