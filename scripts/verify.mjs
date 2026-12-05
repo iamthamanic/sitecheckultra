@@ -2,6 +2,16 @@
  * Deterministic smoke + unit checks for Site Check Ultra (test-gate / npm run verify).
  */
 import { pathMatchesPrefix } from '../lib/crawler.js';
+import { parseSrcsetUrls } from '../lib/analyzer.js';
+import { classifyImageSizes } from '../lib/image-sizes.js';
+import {
+  brandKeywordFromDomain,
+  computeOverlap,
+  isJunkAdText,
+  normalizeDomain,
+  normalizeDomainList,
+  scoreAdOverlap
+} from '../lib/paid-competitor.js';
 import { combinePageSpeedScores, pickPageSpeedSamples, summarizeImageBytes } from '../lib/pagespeed.js';
 import { buildCrawlSummary } from '../lib/store.js';
 
@@ -38,6 +48,17 @@ assert(imgSum.heavyImages[0].url.includes('b-heavy'), 'heavy sorted desc');
 assert(summarizeImageBytes([]).imageKbTotal === 0, 'empty image weight');
 assert(summarizeImageBytes(null).imageCount === 0, 'null image weight');
 
+assert(JSON.stringify(parseSrcsetUrls('a.webp 1x, b.webp 2x')) === JSON.stringify(['a.webp', 'b.webp']), 'srcset parse');
+const inv = classifyImageSizes([
+  { url: 'https://ex.de/small.webp', kb: 40 },
+  { url: 'https://ex.de/big.jpg', kb: 180 },
+  { url: 'https://ex.de/unknown.png', kb: null }
+]);
+assert(inv.imagesHeavyCount === 1, 'inventory heavy >=100kb');
+assert(inv.images[0].url.includes('big'), 'inventory sorted desc');
+assert(inv.imagesKbTotal === 220, 'inventory kb total known only');
+assert(classifyImageSizes([]).imagesHeavyCount === 0, 'empty inventory');
+
 const pages = Array.from({ length: 50 }, (_, i) => ({
   url: `https://ex.de/p${i}`,
   status: 200,
@@ -66,6 +87,40 @@ const summary = buildCrawlSummary({
 assert(summary.pageCount === 3, 'summary pageCount');
 assert(summary.brokenLinkCount === 1, 'summary broken links');
 assert(!('pages' in summary), 'summary has no pages array');
+
+assert(normalizeDomain('https://www.Platzda.de/path') === 'platzda.de', 'paid normalize domain');
+assert(normalizeDomain('') === '', 'paid empty domain');
+assert(brandKeywordFromDomain('platzda.de') === 'platzda', 'paid brand keyword');
+assert(brandKeywordFromDomain('shop.example.co.uk') === 'example', 'paid brand multi-tld');
+assert(
+  JSON.stringify(normalizeDomainList('a.de, b.de b.de\nc.de')) === JSON.stringify(['a.de', 'b.de', 'c.de']),
+  'paid domain list unique'
+);
+assert(normalizeDomainList('a.de,b.de,c.de,d.de,e.de,f.de').length === 5, 'paid domain list max 5');
+const ovBrand = scoreAdOverlap('wir verkaufen räder', 'platzda sommeraktion jetzt buchen', 'platzda');
+assert(ovBrand.score >= 0.15, 'paid overlap brand boost');
+const ovTokens = scoreAdOverlap('günstige umzugskartons berlin', 'umzugskartons günstig in berlin bestellen', '');
+assert(ovTokens.score >= 0.15, 'paid overlap token match');
+const ovNone = scoreAdOverlap('versicherung auto', 'hundefutter premium bio', '');
+assert(ovNone.score < 0.15, 'paid overlap unrelated low');
+const overlapHits = computeOverlap('own.de', {
+  'own.de': {
+    google: {
+      ok: true,
+      ads: [{ id: '1', text: 'günstige umzugskartons berlin', previewUrl: null }]
+    }
+  },
+  'rival.de': {
+    google: {
+      ok: true,
+      ads: [{ id: '2', text: 'umzugskartons günstig berlin liefern', previewUrl: null }]
+    }
+  }
+});
+assert(overlapHits.length >= 1, 'paid computeOverlap hits');
+assert(isJunkAdText('Bibliotheks-ID: 123 Kategorien Dropdown') === true, 'paid junk library chrome');
+assert(isJunkAdText('platzda GmbH Bestätigt') === true, 'paid junk google confirmed');
+assert(isJunkAdText('Wir suchen Fahrer für Verkehrssicherung in Berlin ab sofort') === false, 'paid real ad copy');
 
 if (failed) {
   console.error(`\n${failed} assertion(s) failed`);

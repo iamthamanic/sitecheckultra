@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=dark-tech-26" />
+    <link rel="stylesheet" href="/styles.css?v=dark-tech-37" />
 </head>
 <body>
   <div id="app">
@@ -65,6 +65,19 @@
         </button>
       </div>
     </header>
+
+    <!-- Top-level product modes -->
+    <nav class="app-modebar" id="appModeBar" role="navigation" data-i18n-aria="mode.navAria" aria-label="Product areas">
+      <button type="button" class="mode-btn active" data-mode="audit" id="modeBtnAudit">
+        <span data-i18n="mode.audit">Site Audit</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="links" id="modeBtnLinks">
+        <span data-i18n="mode.links">Link Analyzer</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="paid" id="modeBtnPaid">
+        <span data-i18n="mode.paid">Paid Competitor</span>
+      </button>
+    </nav>
 
     <!-- Live Crawl Progress Banner -->
     <section class="progress-banner hidden" id="progressBanner">
@@ -427,56 +440,58 @@
         <div class="headings-list" id="headingsList"></div>
       </section>
 
-      <!-- TAB 3: LINK CHECK -->
-      <section class="tab-view hidden" id="viewLinks">
-        <div class="section-toolbar">
-          <div class="toolbar-row">
-            <div>
-              <h2 data-i18n="links.viewTitle">Link Check (Interne &amp; Externe Links)</h2>
-              <p class="muted" id="linkCheckSubtitle" data-i18n="links.viewSubtitle">Prüfe alle auf der Website gefundenen Links auf 404, Timeouts oder Serverfehler.</p>
+      <!-- TAB 3: LINK CHECK (host — panel may move into Link Analyzer shell) -->
+      <div id="linksAuditSlot">
+        <section class="tab-view hidden" id="viewLinks">
+          <div class="section-toolbar">
+            <div class="toolbar-row">
+              <div>
+                <h2 data-i18n="links.viewTitle">Link Check (Interne &amp; Externe Links)</h2>
+                <p class="muted" id="linkCheckSubtitle" data-i18n="links.viewSubtitle">Prüfe alle auf der Website gefundenen Links auf 404, Timeouts oder Serverfehler.</p>
+              </div>
+              <div class="toolbar-actions">
+                <select id="linkCheckScope" class="select-sm">
+                  <option value="all" data-i18n="links.scope.all">Alle Links prüfen</option>
+                  <option value="external" data-i18n="links.scope.external">Nur externe Links</option>
+                  <option value="internal" data-i18n="links.scope.internal">Nur interne Links</option>
+                </select>
+                <button class="btn btn-primary btn-xs" id="btnRunLinkCheck" data-i18n="links.run">Link-Check starten</button>
+                <button class="btn btn-outline btn-xs" id="btnExportLinksCsv" data-i18n="links.exportCsv">Links CSV</button>
+                <button class="btn btn-excel btn-xs" id="btnExportLinksXlsx" data-i18n="links.exportXlsx">Links Excel</button>
+              </div>
             </div>
-            <div class="toolbar-actions">
-              <select id="linkCheckScope" class="select-sm">
-                <option value="all" data-i18n="links.scope.all">Alle Links prüfen</option>
-                <option value="external" data-i18n="links.scope.external">Nur externe Links</option>
-                <option value="internal" data-i18n="links.scope.internal">Nur interne Links</option>
-              </select>
-              <button class="btn btn-primary btn-xs" id="btnRunLinkCheck" data-i18n="links.run">Link-Check starten</button>
-              <button class="btn btn-outline btn-xs" id="btnExportLinksCsv" data-i18n="links.exportCsv">Links CSV</button>
-              <button class="btn btn-excel btn-xs" id="btnExportLinksXlsx" data-i18n="links.exportXlsx">Links Excel</button>
+            <div class="job-progress hidden" id="linkCheckProgress" aria-live="polite">
+              <div class="job-progress-meta">
+                <strong id="linkCheckPhase" data-i18n="links.phase">Prüfe Links…</strong>
+                <span class="job-progress-count" id="linkCheckMeta"></span>
+              </div>
+              <div class="progress-bar-wrap job-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="linkCheckBar">
+                <div class="progress-bar-fill" id="linkCheckBarFill"></div>
+              </div>
+            </div>
+            <div class="toolbar-row" style="margin-top: 12px;">
+              <div class="inline-filter-pills" id="linkFilterPills"></div>
+              <input type="text" id="linkSearchInput" class="toolbar-search" data-i18n-placeholder="links.searchPlaceholder" placeholder="Ziel-URL, Linktext oder Quellseite filtern…" />
             </div>
           </div>
-          <div class="job-progress hidden" id="linkCheckProgress" aria-live="polite">
-            <div class="job-progress-meta">
-              <strong id="linkCheckPhase" data-i18n="links.phase">Prüfe Links…</strong>
-              <span class="job-progress-count" id="linkCheckMeta"></span>
-            </div>
-            <div class="progress-bar-wrap job-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="linkCheckBar">
-              <div class="progress-bar-fill" id="linkCheckBarFill"></div>
-            </div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="links.th.status">STATUS</th>
+                  <th data-i18n="links.th.type">TYP</th>
+                  <th data-i18n="links.th.target">ZIEL-URL</th>
+                  <th data-i18n="links.th.text">LINKTEXT</th>
+                  <th data-i18n="links.th.foundOn">GEFUNDEN AUF</th>
+                  <th class="num" data-i18n="links.th.time">ZEIT</th>
+                </tr>
+              </thead>
+              <tbody id="linksTableBody"></tbody>
+            </table>
+            <div class="empty-table hidden" id="emptyLinksState" data-i18n="links.empty">Noch kein Link-Check durchgeführt. Klicke oben auf „Link-Check starten“.</div>
           </div>
-          <div class="toolbar-row" style="margin-top: 12px;">
-            <div class="inline-filter-pills" id="linkFilterPills"></div>
-            <input type="text" id="linkSearchInput" class="toolbar-search" data-i18n-placeholder="links.searchPlaceholder" placeholder="Ziel-URL, Linktext oder Quellseite filtern…" />
-          </div>
-        </div>
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th data-i18n="links.th.status">STATUS</th>
-                <th data-i18n="links.th.type">TYP</th>
-                <th data-i18n="links.th.target">ZIEL-URL</th>
-                <th data-i18n="links.th.text">LINKTEXT</th>
-                <th data-i18n="links.th.foundOn">GEFUNDEN AUF</th>
-                <th class="num" data-i18n="links.th.time">ZEIT</th>
-              </tr>
-            </thead>
-            <tbody id="linksTableBody"></tbody>
-          </table>
-          <div class="empty-table hidden" id="emptyLinksState" data-i18n="links.empty">Noch kein Link-Check durchgeführt. Klicke oben auf „Link-Check starten“.</div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <!-- TAB 4: REDIRECTS & ALTE URLS -->
       <section class="tab-view hidden" id="viewRedirects">
@@ -594,6 +609,122 @@
                 <tbody id="scriptsTableBody"></tbody>
               </table>
               <div class="empty-table hidden" id="emptyScriptsState" data-i18n="scripts.empty">Keine externen Scripts gefunden.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LINK ANALYZER MODE -->
+      <section class="mode-shell hidden" id="linkAnalyzerShell" aria-label="Link Analyzer">
+        <div class="mode-subnav" id="linkAnalyzerSubnav">
+          <button type="button" class="mode-sub-btn active" data-link-view="outbound" data-i18n="links.sub.outbound">Outbound</button>
+          <button type="button" class="mode-sub-btn" data-link-view="backlinks" data-i18n="links.sub.backlinks">Backlinks</button>
+          <button type="button" class="mode-sub-btn" data-link-view="disavow" data-i18n="links.sub.disavow">Disavow</button>
+        </div>
+
+        <div id="linkOutboundMount"></div>
+
+        <div class="mode-panel hidden" id="linkNeedCrawlPanel">
+          <div class="card mode-placeholder-card">
+            <h2 data-i18n="links.needCrawlTitle">Crawl öffnen für Outbound-Check</h2>
+            <p class="muted" data-i18n="links.needCrawlBody">Der Outbound-Link-Check braucht einen Site-Audit-Crawl. Starte einen Ultra Check oder öffne einen gespeicherten Crawl.</p>
+            <div class="toolbar-actions" style="margin-top:14px">
+              <button type="button" class="btn btn-primary btn-xs" id="btnLinksGoAudit" data-i18n="links.goAudit">Zu Site Audit</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mode-panel hidden" id="viewLinkBacklinks">
+          <div class="card mode-placeholder-card">
+            <h2 data-i18n="links.backlinksTitle">Backlinks &amp; Toxizität</h2>
+            <p class="muted" data-i18n="links.backlinksBody">Hier landen später Inbound-Links (CSV/GSC/API) mit Risk-Score. Noch kein Live-Provider — Import folgt.</p>
+            <ul class="mode-placeholder-list muted">
+              <li data-i18n="links.backlinksBullet1">CSV- / Search-Console-Import</li>
+              <li data-i18n="links.backlinksBullet2">Heuristische Spam-/Toxizitätsbewertung</li>
+              <li data-i18n="links.backlinksBullet3">Auswahl für Disavow übernehmen</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mode-panel hidden" id="viewLinkDisavow">
+          <div class="card mode-placeholder-card">
+            <h2 data-i18n="links.disavowTitle">Disavow vorbereiten</h2>
+            <p class="muted" data-i18n="links.disavowBody">Google-Disavow-Datei (domains/URLs). Auswahl kommt später aus dem Backlink-Tab — Stub lädt eine leere Vorlage.</p>
+            <div class="toolbar-actions" style="margin-top:14px">
+              <button type="button" class="btn btn-outline btn-xs" id="btnDownloadDisavowStub" data-i18n="links.disavowDownload">disavow.txt Vorlage</button>
+            </div>
+            <pre class="mode-code-sample" id="disavowPreview"># Disavow file created by Site Check Ultra
+# Add domains as: domain:example.com
+# Or full URLs, one per line
+</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAID COMPETITOR MODE -->
+      <section class="mode-shell hidden" id="paidCompetitorShell" aria-label="Paid Competitor">
+        <div class="card mode-placeholder-card" style="margin-bottom:14px">
+          <div class="paid-form-grid">
+            <label class="field">
+              <span data-i18n="paid.ownDomainLabel">Meine Domain</span>
+              <input type="text" id="paidOwnDomainInput" class="toolbar-search" data-i18n-placeholder="paid.ownDomainPlaceholder" placeholder="meine-firma.de" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span data-i18n="paid.domainLabel">Konkurrenz (bis 5)</span>
+              <div class="paid-chip-field" id="paidCompetitorField">
+                <div class="paid-chips" id="paidCompetitorChips"></div>
+                <input type="text" id="paidDomainInput" class="paid-chip-input" data-i18n-placeholder="paid.domainPlaceholder" placeholder="competitor.com, …" autocomplete="off" />
+              </div>
+            </label>
+            <div class="paid-form-actions">
+              <button type="button" class="btn btn-primary btn-xs" id="btnPaidAnalyze" data-i18n="paid.analyze">Analysieren</button>
+            </div>
+          </div>
+          <p class="muted small" style="margin-top:8px" data-i18n="paid.disclaimer">Ein Lauf prüft Google, Meta und TikTok. Creatives als Preview in der App (keine iframes — Libraries blocken Embedding). Ausgaben nur wenn öffentlich ausgewiesen.</p>
+          <div class="paid-progress hidden" id="paidAnalyzeStatus" aria-live="polite" aria-busy="false">
+            <div class="paid-progress-meta">
+              <strong id="paidProgressLabel"></strong>
+              <span class="paid-progress-count" id="paidProgressCount"></span>
+            </div>
+            <div class="progress-bar-wrap paid-progress-bar" aria-hidden="true">
+              <div class="progress-bar-fill" id="paidProgressFill" style="width:0%"></div>
+            </div>
+            <ol class="paid-progress-steps" id="paidProgressSteps"></ol>
+          </div>
+        </div>
+
+        <div id="paidOverlapPanel" class="card mode-placeholder-card paid-overlap-panel hidden" style="margin-bottom:14px">
+          <h2 data-i18n="paid.overlapTitle">Übereinstimmungen</h2>
+          <p class="muted" data-i18n="paid.overlapBody">Creatives nebeneinander: deine Ads vs. thematisch ähnliche Konkurrenz-Ads.</p>
+          <div id="paidOverlapResults" class="paid-overlap-results"></div>
+        </div>
+
+        <div id="paidResultsShell" class="paid-results-shell hidden">
+          <div class="mode-subnav" id="paidCompetitorSubnav" role="tablist" aria-label="Paid channels">
+            <button type="button" class="mode-sub-btn active" role="tab" data-paid-view="google" data-i18n="paid.sub.google">Google Ads</button>
+            <button type="button" class="mode-sub-btn" role="tab" data-paid-view="meta" data-i18n="paid.sub.meta">Meta Ads</button>
+            <button type="button" class="mode-sub-btn" role="tab" data-paid-view="tiktok" data-i18n="paid.sub.tiktok">TikTok Ads</button>
+          </div>
+
+          <div class="mode-panel" id="viewPaidGoogle" role="tabpanel">
+            <div class="card mode-placeholder-card">
+              <h2 data-i18n="paid.googleTitle">Google Ads – Konkurrenz</h2>
+              <p class="muted" data-i18n="paid.googleBody">Creatives aus dem Google Ads Transparency Center (Inline-Preview).</p>
+              <div id="paidResultsGoogle" class="paid-results"></div>
+            </div>
+          </div>
+          <div class="mode-panel hidden" id="viewPaidMeta" role="tabpanel">
+            <div class="card mode-placeholder-card">
+              <h2 data-i18n="paid.metaTitle">Meta Ads – Konkurrenz</h2>
+              <p class="muted" data-i18n="paid.metaBody">Facebook/Instagram Ads Library: Creatives, Laufzeiten, Zielseiten.</p>
+              <div id="paidResultsMeta" class="paid-results"></div>
+            </div>
+          </div>
+          <div class="mode-panel hidden" id="viewPaidTiktok" role="tabpanel">
+            <div class="card mode-placeholder-card">
+              <h2 data-i18n="paid.tiktokTitle">TikTok Ads – Konkurrenz</h2>
+              <p class="muted" data-i18n="paid.tiktokBody">TikTok Commercial Content Library (Captcha kann Ergebnisse blockieren).</p>
+              <div id="paidResultsTiktok" class="paid-results"></div>
             </div>
           </div>
         </div>
@@ -815,6 +946,6 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast"></div>
 
-    <script type="module" src="/app.js?v=dark-tech-26"></script>
+    <script type="module" src="/app.js?v=dark-tech-37"></script>
 </body>
 </html>

@@ -10,6 +10,12 @@ import { discoverSitemap } from './lib/sitemap.js';
 import { discoverSiteAssets } from './lib/branding.js';
 import { parseRedirectImportFile, REDIRECT_IMPORT_MAX_BYTES } from './lib/redirect-import.js';
 import { deleteSession, startLoginSession } from './lib/session-login.js';
+import {
+  analyzePaidCompetitor,
+  computeOverlap,
+  normalizeDomain,
+  normalizeDomainList
+} from './lib/paid-competitor.js';
 import { deleteCrawl, listCrawls, loadSettings, saveCrawl, saveSettings } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -89,6 +95,89 @@ app.get('/api/health', (_req, res) => {
     chromeAvailable: Boolean(chromePath),
     chromePath
   });
+});
+
+/** In-flight guard — Playwright paid scrapes are heavy; one at a time per process. */
+let paidAnalyzeBusy = false;
+
+/**
+ * POST /api/paid/analyze
+ * Body: {
+ *   ownDomain?: string,
+ *   domains?: string[]|string,
+ *   domain?: string,              // legacy single
+ *   channels?: ('google'|'meta'|'tiktok')[],
+ *   region?: string
+ * }
+ * Response: { ownDomain, domains, allDomains, region, fetchedAt, results, overlap, domain, keyword, channels }
+ */
+app.post('/api/paid/analyze', async (req, res) => {
+  const ownDomain = normalizeDomain(req.body?.ownDomain || '');
+  const domains = normalizeDomainList(req.body?.domains ?? req.body?.domain, 5);
+  if (!ownDomain && !domains.length) {
+    return res.status(400).json({
+      error: 'Ungültige Domain. Eigene Domain und/oder Konkurrenz angeben (z.B. competitor.com).'
+    });
+  }
+
+  const rawChannels = Array.isArray(req.body?.channels) ? req.body.channels : undefined;
+  const region = typeof req.body?.region === 'string' ? req.body.region : 'DE';
+
+  if (paidAnalyzeBusy) {
+    return res.status(429).json({ error: 'Paid-Analyse läuft bereits. Bitte kurz warten.' });
+  }
+
+  paidAnalyzeBusy = true;
+  const started = Date.now();
+  try {
+    console.log(
+      `[paid] analyze start own=${ownDomain || '-'} domains=${domains.join(',') || '-'} channels=${(rawChannels || ['google', 'meta', 'tiktok']).join(',')}`
+    );
+    const result = await analyzePaidCompetitor({
+      ownDomain,
+      domains,
+      domain: req.body?.domain,
+      channels: rawChannels,
+      region
+    });
+    console.log(`[paid] analyze done in ${Date.now() - started}ms domains=${(result.allDomains || []).join(',')}`);
+    res.json(result);
+  } catch (err) {
+    const code = err?.code || '';
+    console.error('[paid] analyze failed:', err?.message || err);
+    if (code === 'chrome_unavailable') {
+      return res.status(503).json({
+        error: 'Kein lokaler Chrome/Chromium gefunden. Bitte Chrome installieren oder CHROME_PATH setzen.'
+      });
+    }
+    if (code === 'invalid_domain') {
+      return res.status(400).json({ error: 'Ungültige Domain.' });
+    }
+    res.status(500).json({ error: err?.message || 'Paid-Analyse fehlgeschlagen.' });
+  } finally {
+    paidAnalyzeBusy = false;
+  }
+});
+
+/**
+ * POST /api/paid/overlap — score own vs competitor ads from already-fetched results.
+ * Body: { ownDomain, results }
+ */
+app.post('/api/paid/overlap', (req, res) => {
+  const ownDomain = normalizeDomain(req.body?.ownDomain || '');
+  if (!ownDomain) {
+    return res.status(400).json({ error: 'ownDomain erforderlich.' });
+  }
+  if (!req.body?.results || typeof req.body.results !== 'object') {
+    return res.status(400).json({ error: 'results-Objekt erforderlich.' });
+  }
+  try {
+    const overlap = computeOverlap(ownDomain, req.body.results);
+    res.json({ ownDomain, overlap });
+  } catch (err) {
+    console.error('[paid] overlap failed:', err?.message || err);
+    res.status(500).json({ error: err?.message || 'Overlap fehlgeschlagen.' });
+  }
 });
 
 // Version-Endpunkt für Client-Auto-Reload: Tab merkt bei Server-Update,

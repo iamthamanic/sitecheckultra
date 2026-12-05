@@ -53,19 +53,27 @@ const STORAGE_WIDTHS_KEY = 'site_checker_column_widths_v1';
 
 // ==================== ROUTING SYSTEM ====================
 const routes = {
-  '/': { name: 'welcome', title: 'Site Check Ultra' },
-  '/crawl/:id': { name: 'dashboard', title: 'Crawl Dashboard' },
-  '/crawl/:id/audit': { name: 'audit', title: 'Audit & Scores' },
-  '/crawl/:id/links': { name: 'links', title: 'Link Check' },
-  '/crawl/:id/redirects': { name: 'redirects', title: 'Redirect Check' },
-  '/settings': { name: 'settings', title: 'Einstellungen' },
+  '/': { name: 'welcome', title: 'Site Check Ultra', mode: 'audit' },
+  '/crawl/:id': { name: 'dashboard', title: 'Crawl Dashboard', mode: 'audit' },
+  '/crawl/:id/audit': { name: 'audit', title: 'Audit & Scores', mode: 'audit' },
+  '/crawl/:id/links': { name: 'crawl_links', title: 'Link Check', mode: 'audit' },
+  '/crawl/:id/redirects': { name: 'redirects', title: 'Redirect Check', mode: 'audit' },
+  '/links': { name: 'link_analyzer', title: 'Link Analyzer', mode: 'links', linkView: 'outbound' },
+  '/links/outbound': { name: 'link_analyzer', title: 'Link Analyzer · Outbound', mode: 'links', linkView: 'outbound' },
+  '/links/backlinks': { name: 'link_analyzer', title: 'Link Analyzer · Backlinks', mode: 'links', linkView: 'backlinks' },
+  '/links/disavow': { name: 'link_analyzer', title: 'Link Analyzer · Disavow', mode: 'links', linkView: 'disavow' },
+  '/paid': { name: 'paid', title: 'Paid Competitor', mode: 'paid', paidView: 'google' },
+  '/paid/google': { name: 'paid', title: 'Paid · Google Ads', mode: 'paid', paidView: 'google' },
+  '/paid/meta': { name: 'paid', title: 'Paid · Meta Ads', mode: 'paid', paidView: 'meta' },
+  '/paid/tiktok': { name: 'paid', title: 'Paid · TikTok Ads', mode: 'paid', paidView: 'tiktok' },
+  '/settings': { name: 'settings', title: 'Einstellungen', mode: 'audit' },
 };
 
 let currentRoute = { path: '/', params: {} };
 
 function parseRoute(hash) {
   const path = hash.replace(/^#/, '') || '/';
-  
+
   for (const [pattern, route] of Object.entries(routes)) {
     const paramNames = [];
     const regexPattern = pattern.replace(/:([^/]+)/g, (_, name) => {
@@ -74,7 +82,7 @@ function parseRoute(hash) {
     });
     const regex = new RegExp(`^${regexPattern}$`);
     const match = path.match(regex);
-    
+
     if (match) {
       const params = {};
       paramNames.forEach((name, i) => {
@@ -83,7 +91,7 @@ function parseRoute(hash) {
       return { path, route, params };
     }
   }
-  
+
   return { path: '/', route: routes['/'], params: {} };
 }
 
@@ -91,28 +99,46 @@ function navigate(path) {
   window.location.hash = path;
 }
 
+function applyModeFromRoute(route) {
+  if (route?.mode) state.appMode = route.mode;
+  if (route?.linkView) state.linkAnalyzerView = route.linkView;
+  if (route?.paidView) state.paidView = route.paidView;
+}
+
 function handleRouteChange() {
   currentRoute = parseRoute(window.location.hash);
   const { route, params } = currentRoute;
-  
+
   document.title = `${route.title} - Site Check Ultra`;
-  
-  // Update UI based on route
+  applyModeFromRoute(route);
+
   if (route.name === 'welcome') {
+    state.appMode = 'audit';
     state.showWelcome = true;
     state.currentCrawl = null;
     renderAll();
-  } else if (route.name === 'dashboard' || route.name === 'audit' || route.name === 'links' || route.name === 'redirects') {
+  } else if (route.name === 'dashboard' || route.name === 'audit' || route.name === 'crawl_links' || route.name === 'redirects') {
+    state.appMode = 'audit';
     state.showWelcome = false;
     if (params.id) {
       loadCrawlById(params.id).then(() => {
         if (route.name === 'audit') state.activeTab = 'audit';
-        else if (route.name === 'links') state.activeTab = 'links';
+        else if (route.name === 'crawl_links') state.activeTab = 'links';
         else if (route.name === 'redirects') state.activeTab = 'redirects';
         else state.activeTab = 'pages';
         renderAll();
       });
     }
+  } else if (route.name === 'link_analyzer') {
+    state.appMode = 'links';
+    state.showWelcome = false;
+    state.linkAnalyzerView = route.linkView || 'outbound';
+    renderAll();
+  } else if (route.name === 'paid') {
+    state.appMode = 'paid';
+    state.showWelcome = false;
+    state.paidView = route.paidView || 'google';
+    renderAll();
   } else if (route.name === 'settings') {
     openSettingsModal();
   }
@@ -124,6 +150,13 @@ const state = {
   crawlsList: [],
   currentCrawl: null,
   showWelcome: true,
+  appMode: 'audit', // audit | links | paid
+  linkAnalyzerView: 'outbound', // outbound | backlinks | disavow
+  paidView: 'google', // google | meta | tiktok
+  paidResult: null,
+  paidAnalyzing: false,
+  paidCompetitors: [], // chip list (max 5)
+  paidProgress: null, // { domain, channel, done, total, steps: { 'domain|channel': pending|running|done|error }, doneLabel }
   activeTab: 'pages',
   activeFilter: 'all',
   searchQuery: '',
@@ -883,6 +916,35 @@ function renderImageWeightCell(page, kind) {
     : (ps.mobile?.heavyImages?.length || 0);
   const tip = `Tatsächlich geladene Bild-Bytes (${kind === 'desktop' ? 'Desktop' : 'Mobile'}-Viewport). srcset-Stufen ohne Load zählen nicht.${heavy ? ` ${heavy} Datei(en) ≥100 KB.` : ''}`;
   return `<span class="pill ${cls} tabular" title="${escapeHtml(tip)}">${n.toLocaleString('de-DE')} KB</span>`;
+}
+
+function imageFileLabel(url) {
+  try {
+    const name = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || '');
+    return name || url;
+  } catch {
+    return String(url || '');
+  }
+}
+
+/** HTML inventory image sizes (every page) — not PageSpeed loaded bytes. */
+function renderImagesSizesCell(page) {
+  const list = Array.isArray(page?.images) ? page.images : [];
+  if (!list.length) {
+    return `<span class="dash-muted" title="${escapeHtml(t('col.imagesSizesEmpty'))}">–</span>`;
+  }
+  const heavy = Number(page.imagesHeavyCount) || list.filter((i) => i.heavy).length;
+  const items = list.slice(0, 24).map((img) => {
+    const label = imageFileLabel(img.url);
+    const size = img.kb == null ? '?' : `${Number(img.kb).toLocaleString('de-DE')} KB`;
+    const cls = img.heavy ? 'img-size-item is-heavy' : 'img-size-item';
+    return `<span class="${cls}" title="${escapeHtml(img.url || '')}">${escapeHtml(label)} <strong class="tabular">${escapeHtml(size)}</strong></span>`;
+  }).join('');
+  const more = list.length > 24 ? `<span class="muted small">+${list.length - 24}</span>` : '';
+  const badge = heavy
+    ? `<span class="pill pill-amber tabular" title="${escapeHtml(t('col.imagesSizesHeavyTip', { n: heavy }))}">≥100 KB: ${heavy}</span>`
+    : `<span class="pill pill-green tabular">${list.length}</span>`;
+  return `<div class="img-sizes-cell">${badge}<div class="img-sizes-list">${items}${more}</div></div>`;
 }
 
 function syncUltraRedirectInputsFromMain() {
@@ -1700,6 +1762,22 @@ const TABLE_COLUMNS = [
       : `<span class="dash-muted">0 / ${p.imageCount}</span>`
   },
   {
+    id: 'images_sizes',
+    group: 'SEO, Schema & Technik',
+    label: 'Bilder Größe',
+    labelKey: 'col.imagesSizes',
+    header: 'BILDER GRÖSSE',
+    headerKey: 'col.hdr.imagesSizes',
+    defaultVisible: true,
+    defaultWidth: 280,
+    sortable: true,
+    drawerTab: 'seo',
+    drawerFocus: 'images-sizes',
+    sortValue: (p) => Number(p.imagesHeavyCount || 0) * 1e6 + Number(p.imagesKbTotal || 0),
+    numeric: true,
+    render: (p) => renderImagesSizesCell(p)
+  },
+  {
     id: 'words',
     group: 'SEO, Schema & Technik',
     label: 'Wortanzahl',
@@ -1791,6 +1869,7 @@ const COL_I18N_BY_ID = {
   tracking: { labelKey: 'col.lbl.tracking', headerKey: 'col.hdr.tracking' },
   links: { labelKey: 'col.lbl.linksCol', headerKey: 'col.hdr.linksCol' },
   missing_alt: { labelKey: 'col.lbl.missingAlt', headerKey: 'col.hdr.missingAlt' },
+  images_sizes: { labelKey: 'col.imagesSizes', headerKey: 'col.hdr.imagesSizes' },
   words: { labelKey: 'col.lbl.words', headerKey: 'col.hdr.words' },
   response_time: { labelKey: 'col.lbl.responseTime', headerKey: 'col.hdr.responseTime' },
   note: { labelKey: 'col.lbl.note', headerKey: 'col.hdr.note' },
@@ -2054,7 +2133,8 @@ const PAGE_FILTERS = [
   { id: 'tracking_off', labelKey: 'filter.trackingOff', test: (p) => !p.tracking?.hasAnyTracking },
   { id: 'broken_links', labelKey: 'filter.brokenLinks', test: (p) => (p.brokenLinksCount || 0) > 0 },
   { id: 'with_schema', labelKey: 'filter.withSchema', test: (p) => (p.schemaTypes?.length || 0) > 0 },
-  { id: 'missing_alt', labelKey: 'filter.missingAlt', test: (p) => (p.imagesMissingAltCount || 0) > 0 }
+  { id: 'missing_alt', labelKey: 'filter.missingAlt', test: (p) => (p.imagesMissingAltCount || 0) > 0 },
+  { id: 'heavy_images', labelKey: 'filter.heavyImages', test: (p) => (p.imagesHeavyCount || 0) > 0 }
 ];
 
 /* ==================== INITIALIZATION ==================== */
@@ -2347,6 +2427,7 @@ async function loadCrawlById(id) {
         pageCount: crawl.pages?.length || 0
       });
     }
+    state.appMode = 'audit';
     state.showWelcome = false;
     state.page = 1;
     state.activeFilter = 'all';
@@ -2378,6 +2459,7 @@ async function startNewCrawl(payload) {
       body: JSON.stringify(payload)
     });
     state.currentCrawl = crawl;
+    state.appMode = 'audit';
     state.showWelcome = false;
     state.activeTab = 'pages';
     state.activeFilter = 'all';
@@ -2523,22 +2605,642 @@ function updateProgressBanner() {
 }
 
 /* ==================== RENDER ORCHESTRATION ==================== */
+function hideAuditWorkspaceViews() {
+  $('welcomePanel')?.classList.add('hidden');
+  $('crawlSubnav')?.classList.add('hidden');
+  $('pagesFilterBar')?.classList.add('hidden');
+  ['viewPages', 'viewAudit', 'viewHeadings', 'viewLinks', 'viewRedirects', 'viewScripts'].forEach((id) => $(id)?.classList.add('hidden'));
+}
+
+function placeLinksView(hostId) {
+  const host = $(hostId);
+  const view = $('viewLinks');
+  if (!host || !view) return;
+  if (view.parentElement !== host) host.appendChild(view);
+}
+
+function renderModeBar() {
+  document.querySelectorAll('#appModeBar .mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === state.appMode);
+  });
+}
+
+function renderLinkAnalyzerMode() {
+  hideAuditWorkspaceViews();
+  $('paidCompetitorShell')?.classList.add('hidden');
+  const shell = $('linkAnalyzerShell');
+  shell?.classList.remove('hidden');
+  placeLinksView('linkOutboundMount');
+
+  document.querySelectorAll('#linkAnalyzerSubnav .mode-sub-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.linkView === state.linkAnalyzerView);
+  });
+
+  const view = state.linkAnalyzerView || 'outbound';
+  $('viewLinkBacklinks')?.classList.toggle('hidden', view !== 'backlinks');
+  $('viewLinkDisavow')?.classList.toggle('hidden', view !== 'disavow');
+  $('linkNeedCrawlPanel')?.classList.add('hidden');
+  $('viewLinks')?.classList.add('hidden');
+
+  if (view === 'outbound') {
+    if (state.currentCrawl && !state.showWelcome) {
+      $('viewLinks')?.classList.remove('hidden');
+      renderLinksTab();
+    } else {
+      $('linkNeedCrawlPanel')?.classList.remove('hidden');
+    }
+  }
+}
+
+const PAID_CHANNELS = [
+  { id: 'google', labelKey: 'paid.sub.google' },
+  { id: 'meta', labelKey: 'paid.sub.meta' },
+  { id: 'tiktok', labelKey: 'paid.sub.tiktok' }
+];
+const PAID_MAX_COMPETITORS = 5;
+
+function normalizePaidDomainClient(input) {
+  let raw = String(input || '').trim().toLowerCase();
+  if (!raw) return '';
+  raw = raw.replace(/^https?:\/\//, '').replace(/^\/\//, '');
+  raw = raw.split('/')[0].split('?')[0].split('#')[0];
+  raw = raw.replace(/^www\./, '');
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(raw)) return '';
+  return raw;
+}
+
+function paidStepKey(domain, channel) {
+  return `${domain}|${channel}`;
+}
+
+/** Classify progress chip: empty (no ads) = gray, hard failure = red, else done. */
+function classifyPaidStep(chResult) {
+  if (!chResult) {
+    return { status: 'error', tip: t('paid.channelError', { error: 'unknown' }) };
+  }
+  const ads = Array.isArray(chResult.ads) ? chResult.ads : [];
+  const note = String(chResult.summary?.note || '');
+  const err = String(chResult.error || '');
+  const blob = `${note} ${err}`;
+  const hardFail = /chrome|timeout|ECONN|network|Zu viele|HTTP\s*[45]|fetch failed|503|429/i.test(err);
+  const noAds =
+    ads.length === 0 ||
+    chResult.summary?.adCountApprox === 0 ||
+    /no_results|empty|captcha/i.test(blob);
+
+  if (!chResult.ok && hardFail) {
+    return { status: 'error', tip: t('paid.channelError', { error: err || 'unknown' }) };
+  }
+  if (noAds) {
+    return { status: 'empty', tip: t('paid.stepNoAds') };
+  }
+  if (!chResult.ok) {
+    return { status: 'error', tip: t('paid.channelError', { error: err || 'unknown' }) };
+  }
+  return { status: 'done', tip: '' };
+}
+
+function renderPaidCompetitorChips() {
+  const wrap = $('paidCompetitorChips');
+  if (!wrap) return;
+  wrap.innerHTML = state.paidCompetitors
+    .map(
+      (d) =>
+        `<span class="paid-chip">${escapeHtml(d)}` +
+        `<button type="button" data-remove-domain="${escapeHtml(d)}" aria-label="${escapeHtml(t('paid.chipRemove'))}">×</button>` +
+        `</span>`
+    )
+    .join('');
+}
+
+function addPaidCompetitorChip(raw) {
+  const parts = String(raw || '').split(/[\s,;]+/).filter(Boolean);
+  for (const part of parts) {
+    const d = normalizePaidDomainClient(part);
+    if (!d) continue;
+    if (state.paidCompetitors.includes(d)) continue;
+    if (state.paidCompetitors.length >= PAID_MAX_COMPETITORS) break;
+    state.paidCompetitors.push(d);
+  }
+  renderPaidCompetitorChips();
+}
+
+function paidDisplayAdText(ad) {
+  const raw = String(ad?.text || '').trim();
+  if (raw && !/Bibliotheks-ID|Library ID|Kategorien|Dropdown|Bestätigt$/i.test(raw) && raw.length >= 20) {
+    return raw;
+  }
+  if (ad?.headline) return ad.headline;
+  const bits = [ad?.topic, ad?.format].filter(Boolean);
+  if (bits.length) return bits.join(' · ');
+  return raw || '—';
+}
+
+function renderPaidCreativeCard(ad) {
+  const preview = ad.previewUrl
+    ? `<a class="paid-creative-preview" href="${escapeHtml(ad.detailUrl || ad.previewUrl)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(ad.previewUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></a>`
+    : `<div class="paid-creative-preview is-empty">${escapeHtml(t('paid.noPreview'))}</div>`;
+  const link = ad.detailUrl
+    ? `<a href="${escapeHtml(ad.detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('paid.openAd'))}</a>`
+    : '';
+  const headline = ad.headline && ad.headline !== paidDisplayAdText(ad)
+    ? `<div class="paid-creative-headline">${escapeHtml(ad.headline)}</div>`
+    : '';
+  return (
+    `<article class="paid-creative-card">` +
+    preview +
+    `<div class="paid-creative-body">` +
+    `<div class="paid-creative-adv">${escapeHtml(ad.advertiser || ad.advertiserId || '—')}</div>` +
+    headline +
+    `<div class="paid-creative-text">${escapeHtml(paidDisplayAdText(ad))}</div>` +
+    `<div class="paid-creative-meta">` +
+    (ad.startedAt ? `<span>${escapeHtml(ad.startedAt)}</span>` : '') +
+    (ad.format ? `<span>${escapeHtml(ad.format)}</span>` : '') +
+    (ad.landingPage ? `<span>${escapeHtml(ad.landingPage)}</span>` : '') +
+    link +
+    `</div></div></article>`
+  );
+}
+
+function renderPaidChannelPanel(channelKey, containerId) {
+  const el = $(containerId);
+  if (!el) return;
+  const result = state.paidResult;
+  const domains = result?.allDomains || [];
+  if (!result || !domains.length) {
+    el.innerHTML = `<p class="paid-empty muted">${escapeHtml(t('paid.emptyHint'))}</p>`;
+    return;
+  }
+
+  const ownDomain = result.ownDomain || null;
+  const blocks = [];
+
+  for (const domain of domains) {
+    const ch = result.results?.[domain]?.[channelKey];
+    const isOwn = ownDomain && domain === ownDomain;
+    const badge = isOwn
+      ? `<span class="paid-badge is-own">${escapeHtml(t('paid.badgeOwn'))}</span>`
+      : `<span class="paid-badge">${escapeHtml(t('paid.badgeCompetitor'))}</span>`;
+
+    if (!ch) {
+      blocks.push(
+        `<div class="paid-domain-block">` +
+          `<div class="paid-domain-heading">${escapeHtml(domain)} ${badge}</div>` +
+          `<p class="paid-empty">${escapeHtml(t('paid.emptyHint'))}</p>` +
+        `</div>`
+      );
+      continue;
+    }
+
+    if (!ch.ok) {
+      const warn = (ch.warnings || []).map((w) => `<p class="paid-warn">${escapeHtml(w)}</p>`).join('');
+      const src = ch.sourceUrl
+        ? `<p class="paid-results-meta"><a href="${escapeHtml(ch.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('paid.openSource'))}</a></p>`
+        : '';
+      blocks.push(
+        `<div class="paid-domain-block">` +
+          `<div class="paid-domain-heading">${escapeHtml(domain)} ${badge}</div>` +
+          src +
+          `<p class="paid-error">${escapeHtml(t('paid.channelError', { error: ch.error || 'unknown' }))}</p>${warn}` +
+        `</div>`
+      );
+      continue;
+    }
+
+    const summaryBits = [];
+    if (ch.summary?.adCountApprox != null) {
+      summaryBits.push(escapeHtml(t('paid.summaryAds', { count: ch.summary.adCountApprox })));
+    }
+    if (ch.summary?.advertiserCount) {
+      summaryBits.push(escapeHtml(t('paid.summaryAdvertisers', { count: ch.summary.advertiserCount })));
+    }
+    const meta =
+      `<div class="paid-results-meta">` +
+      summaryBits.map((b) => `<span>${b}</span>`).join('') +
+      (ch.sourceUrl
+        ? `<a href="${escapeHtml(ch.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('paid.openSource'))}</a>`
+        : '') +
+      `</div>`;
+    const warns = (ch.warnings || [])
+      .map((w) => `<p class="paid-warn">${escapeHtml(t('paid.warnings', { text: w }))}</p>`)
+      .join('');
+    const ads = Array.isArray(ch.ads) ? ch.ads : [];
+    const grid = ads.length
+      ? `<div class="paid-creative-grid">${ads.slice(0, 40).map(renderPaidCreativeCard).join('')}</div>`
+      : `<p class="paid-empty">${escapeHtml(t('paid.noAds'))}</p>`;
+
+    blocks.push(
+      `<div class="paid-domain-block">` +
+        `<div class="paid-domain-heading">${escapeHtml(domain)} ${badge}</div>` +
+        meta +
+        warns +
+        grid +
+      `</div>`
+    );
+  }
+
+  el.innerHTML = blocks.join('');
+}
+
+function renderPaidOverlapPanel() {
+  const panel = $('paidOverlapPanel');
+  const el = $('paidOverlapResults');
+  if (!panel || !el) return;
+  const overlap = state.paidResult?.overlap;
+  const ownDomain = state.paidResult?.ownDomain;
+  if (!ownDomain || !Array.isArray(overlap)) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+  if (!overlap.length) {
+    el.innerHTML = `<p class="paid-empty muted">${escapeHtml(t('paid.overlapEmpty'))}</p>`;
+    return;
+  }
+  const sideHtml = (domain, advertiser, text, previewUrl, detailUrl, badge) => {
+    const img = previewUrl
+      ? `<a class="paid-overlap-thumb" href="${escapeHtml(detailUrl || previewUrl)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(previewUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" /></a>`
+      : `<div class="paid-overlap-thumb is-empty">${escapeHtml(t('paid.noPreview'))}</div>`;
+    const open = detailUrl
+      ? `<a href="${escapeHtml(detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('paid.openAd'))}</a>`
+      : '';
+    return (
+      `<div class="paid-overlap-side">` +
+      img +
+      `<div class="paid-overlap-copy">` +
+      `<div class="paid-overlap-domain">${escapeHtml(domain)} <span class="paid-badge${badge === 'own' ? ' is-own' : ''}">${escapeHtml(badge === 'own' ? t('paid.badgeOwn') : t('paid.badgeCompetitor'))}</span></div>` +
+      (advertiser ? `<div class="paid-creative-adv">${escapeHtml(advertiser)}</div>` : '') +
+      `<p>${escapeHtml(text || '—')}</p>` +
+      open +
+      `</div></div>`
+    );
+  };
+
+  el.innerHTML =
+    `<ul class="paid-overlap-list">` +
+    overlap
+      .slice(0, 16)
+      .map((hit) => {
+        const chLabel = PAID_CHANNELS.find((c) => c.id === hit.channel);
+        return (
+          `<li class="paid-overlap-item">` +
+          `<div class="paid-overlap-score">${Math.round((hit.score || 0) * 100)}%` +
+          `<span>${escapeHtml(t('paid.overlapScore'))} · ${escapeHtml(chLabel ? t(chLabel.labelKey) : hit.channel)}</span></div>` +
+          sideHtml(ownDomain, hit.ownAdvertiser, hit.ownText, hit.ownPreviewUrl, hit.ownDetailUrl, 'own') +
+          sideHtml(hit.competitor, hit.competitorAdvertiser, hit.competitorText, hit.competitorPreviewUrl, hit.competitorDetailUrl, 'comp') +
+          `</li>`
+        );
+      })
+      .join('') +
+    `</ul>`;
+}
+
+function renderPaidProgressUI() {
+  const wrap = $('paidAnalyzeStatus');
+  if (!wrap) return;
+  const progress = state.paidProgress;
+  const analyzing = state.paidAnalyzing;
+
+  if (!progress) {
+    wrap.classList.add('hidden');
+    wrap.setAttribute('aria-busy', 'false');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  wrap.setAttribute('aria-busy', analyzing ? 'true' : 'false');
+
+  const labelEl = $('paidProgressLabel');
+  const countEl = $('paidProgressCount');
+  const fillEl = $('paidProgressFill');
+  const stepsEl = $('paidProgressSteps');
+
+  const done = progress.done || 0;
+  const total = progress.total || 1;
+  const partial = analyzing && progress.channel && done < total ? 0.45 : 0;
+  const pct = Math.min(100, Math.round(((done + partial) / Math.max(total, 1)) * 100));
+
+  if (labelEl) {
+    if (analyzing && progress.domain && progress.channel) {
+      const chMeta = PAID_CHANNELS.find((c) => c.id === progress.channel);
+      labelEl.textContent = t('paid.progressStep', {
+        domain: progress.domain,
+        channel: chMeta ? t(chMeta.labelKey) : progress.channel
+      });
+    } else if (progress.doneLabel) {
+      labelEl.textContent = progress.doneLabel;
+    } else if (analyzing) {
+      labelEl.textContent = t('paid.analyzing');
+    }
+  }
+  if (countEl) {
+    countEl.textContent = t('paid.progressOf', { done, total });
+  }
+  if (fillEl) {
+    fillEl.classList.toggle('is-active', !!analyzing);
+    fillEl.style.width = `${Math.max(pct, analyzing ? 6 : 0)}%`;
+  }
+  if (stepsEl) {
+    const keys = progress.stepOrder || Object.keys(progress.steps || {});
+    if (!stepsEl.dataset.built || stepsEl.dataset.built !== keys.join(',')) {
+      stepsEl.innerHTML = keys
+        .map((key) => {
+          const [domain, channel] = key.split('|');
+          const chMeta = PAID_CHANNELS.find((c) => c.id === channel);
+          const label = `${domain} · ${chMeta ? t(chMeta.labelKey) : channel}`;
+          return (
+            `<li data-step="${escapeHtml(key)}" class="is-pending">` +
+            `<span class="paid-step-icon" aria-hidden="true"></span>` +
+            `<span class="paid-step-label">${escapeHtml(label)}</span>` +
+            `<span class="paid-step-chip hidden"></span>` +
+            `</li>`
+          );
+        })
+        .join('');
+      stepsEl.dataset.built = keys.join(',');
+    }
+    stepsEl.querySelectorAll('[data-step]').forEach((li) => {
+      const key = li.dataset.step;
+      const st = progress.steps?.[key] || 'pending';
+      li.classList.remove('is-pending', 'is-running', 'is-done', 'is-empty', 'is-error');
+      li.classList.add(`is-${st}`);
+      const tip = progress.stepTips?.[key] || '';
+      if (tip) li.setAttribute('title', tip);
+      else li.removeAttribute('title');
+      const chip = li.querySelector('.paid-step-chip');
+      if (chip) {
+        if (st === 'empty') {
+          chip.textContent = t('paid.stepNoAdsChip');
+          chip.classList.remove('hidden');
+        } else {
+          chip.textContent = '';
+          chip.classList.add('hidden');
+        }
+      }
+    });
+  }
+}
+
+function paidHasAnalyzedResults() {
+  const domains = state.paidResult?.allDomains;
+  if (!Array.isArray(domains) || !domains.length) return false;
+  // Show channel tabs once any domain×channel result exists (during or after run)
+  return domains.some((d) => {
+    const ch = state.paidResult?.results?.[d];
+    return ch && (ch.google || ch.meta || ch.tiktok);
+  });
+}
+
+function renderPaidCompetitorMode() {
+  hideAuditWorkspaceViews();
+  $('linkAnalyzerShell')?.classList.add('hidden');
+  const shell = $('paidCompetitorShell');
+  shell?.classList.remove('hidden');
+
+  // Channel tabs only after a finished run (not while analyzing)
+  const showResults = !state.paidAnalyzing && paidHasAnalyzedResults();
+  const resultsShell = $('paidResultsShell');
+  resultsShell?.classList.toggle('hidden', !showResults);
+
+  document.querySelectorAll('#paidCompetitorSubnav .mode-sub-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.paidView === state.paidView);
+    btn.setAttribute('aria-selected', btn.dataset.paidView === state.paidView ? 'true' : 'false');
+  });
+
+  const view = state.paidView || 'google';
+  $('viewPaidGoogle')?.classList.toggle('hidden', !showResults || view !== 'google');
+  $('viewPaidMeta')?.classList.toggle('hidden', !showResults || view !== 'meta');
+  $('viewPaidTiktok')?.classList.toggle('hidden', !showResults || view !== 'tiktok');
+
+  const btn = $('btnPaidAnalyze');
+  if (btn) {
+    btn.disabled = !!state.paidAnalyzing;
+    btn.textContent = state.paidAnalyzing ? t('paid.analyzing') : t('paid.analyze');
+  }
+
+  renderPaidCompetitorChips();
+  renderPaidProgressUI();
+  renderPaidOverlapPanel();
+  if (showResults) {
+    renderPaidChannelPanel('google', 'paidResultsGoogle');
+    renderPaidChannelPanel('meta', 'paidResultsMeta');
+    renderPaidChannelPanel('tiktok', 'paidResultsTiktok');
+  }
+}
+
+async function runPaidAnalyze() {
+  if (state.paidAnalyzing) return;
+
+  // Flush pending chip input
+  const pending = ($('paidDomainInput')?.value || '').trim();
+  if (pending) {
+    addPaidCompetitorChip(pending);
+    if ($('paidDomainInput')) $('paidDomainInput').value = '';
+  }
+
+  const ownDomain = normalizePaidDomainClient($('paidOwnDomainInput')?.value || '');
+  const competitors = [...state.paidCompetitors];
+  if (!ownDomain && !competitors.length) {
+    const statusEl = $('paidAnalyzeStatus');
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      state.paidProgress = {
+        domain: null,
+        channel: null,
+        done: 0,
+        total: 1,
+        steps: {},
+        stepOrder: [],
+        doneLabel: t('paid.needDomains')
+      };
+      renderPaidProgressUI();
+    }
+    ($('paidOwnDomainInput') || $('paidDomainInput'))?.focus();
+    return;
+  }
+
+  const allDomains = [];
+  if (ownDomain) allDomains.push(ownDomain);
+  for (const d of competitors) {
+    if (!allDomains.includes(d)) allDomains.push(d);
+  }
+
+  const channels = PAID_CHANNELS.map((c) => c.id);
+  const stepOrder = [];
+  for (const domain of allDomains) {
+    for (const channel of channels) stepOrder.push(paidStepKey(domain, channel));
+  }
+
+  state.paidAnalyzing = true;
+  state.paidResult = {
+    ownDomain: ownDomain || null,
+    domains: competitors,
+    allDomains,
+    region: 'DE',
+    fetchedAt: null,
+    results: {},
+    overlap: ownDomain ? [] : null
+  };
+  state.paidProgress = {
+    domain: allDomains[0],
+    channel: channels[0],
+    done: 0,
+    total: stepOrder.length,
+    steps: Object.fromEntries(stepOrder.map((k) => [k, 'pending'])),
+    stepTips: {},
+    stepOrder,
+    doneLabel: null
+  };
+  renderPaidCompetitorMode();
+
+  let fatalError = null;
+  let finished = 0;
+
+  try {
+    for (const domain of allDomains) {
+      if (!state.paidResult.results[domain]) state.paidResult.results[domain] = {};
+      for (const channel of channels) {
+        const key = paidStepKey(domain, channel);
+        state.paidProgress = {
+          ...state.paidProgress,
+          domain,
+          channel,
+          done: finished,
+          steps: { ...state.paidProgress.steps, [key]: 'running' },
+          stepTips: { ...state.paidProgress.stepTips, [key]: '' }
+        };
+        renderPaidProgressUI();
+
+        try {
+          const data = await api('/api/paid/analyze', {
+            method: 'POST',
+            body: JSON.stringify({
+              domain,
+              channels: [channel],
+              region: 'DE'
+            })
+          });
+          const chResult = data.channels?.[channel] || data.results?.[domain]?.[channel];
+          if (chResult) state.paidResult.results[domain][channel] = chResult;
+          state.paidResult.region = data.region || 'DE';
+          state.paidResult.fetchedAt = data.fetchedAt || state.paidResult.fetchedAt;
+          const classified = classifyPaidStep(chResult);
+          finished += 1;
+          state.paidProgress = {
+            ...state.paidProgress,
+            done: finished,
+            steps: { ...state.paidProgress.steps, [key]: classified.status },
+            stepTips: { ...state.paidProgress.stepTips, [key]: classified.tip }
+          };
+        } catch (err) {
+          state.paidResult.results[domain][channel] = {
+            channel,
+            ok: false,
+            error: err?.message || String(err),
+            sourceUrl: null,
+            summary: { adCountApprox: null, advertiserCount: 0, note: null },
+            advertisers: [],
+            ads: [],
+            warnings: []
+          };
+          finished += 1;
+          const tip = t('paid.channelError', { error: err?.message || String(err) });
+          state.paidProgress = {
+            ...state.paidProgress,
+            done: finished,
+            steps: { ...state.paidProgress.steps, [key]: 'error' },
+            stepTips: { ...state.paidProgress.stepTips, [key]: tip }
+          };
+          if (/chrome|Chrome|Zu viele Anfragen/i.test(err?.message || '')) {
+            fatalError = err;
+            break;
+          }
+        }
+
+        renderPaidChannelPanel(channel, {
+          google: 'paidResultsGoogle',
+          meta: 'paidResultsMeta',
+          tiktok: 'paidResultsTiktok'
+        }[channel]);
+        renderPaidProgressUI();
+      }
+      if (fatalError) break;
+    }
+
+    if (ownDomain && !fatalError) {
+      try {
+        const overlapRes = await api('/api/paid/overlap', {
+          method: 'POST',
+          body: JSON.stringify({
+            ownDomain,
+            results: state.paidResult.results
+          })
+        });
+        state.paidResult.overlap = overlapRes.overlap || [];
+      } catch {
+        state.paidResult.overlap = [];
+      }
+      renderPaidOverlapPanel();
+    }
+
+    if (fatalError && finished === 0) throw fatalError;
+
+    state.paidProgress = {
+      ...state.paidProgress,
+      domain: null,
+      channel: null,
+      done: stepOrder.length,
+      doneLabel: fatalError
+        ? t('paid.statusError', { error: fatalError.message || String(fatalError) })
+        : t('paid.statusDone', {
+            count: allDomains.length,
+            region: state.paidResult.region || 'DE'
+          })
+    };
+  } catch (err) {
+    state.paidProgress = {
+      ...(state.paidProgress || { done: 0, total: stepOrder.length, steps: {}, stepOrder }),
+      domain: null,
+      channel: null,
+      doneLabel: t('paid.statusError', { error: err?.message || String(err) })
+    };
+  } finally {
+    state.paidAnalyzing = false;
+    renderPaidCompetitorMode();
+  }
+}
+
 function renderAll() {
   renderHeaderState();
+  renderModeBar();
+  updateProgressBanner();
+
+  if (state.appMode === 'links') {
+    renderLinkAnalyzerMode();
+    return;
+  }
+  if (state.appMode === 'paid') {
+    renderPaidCompetitorMode();
+    return;
+  }
+
+  // Site Audit mode
+  $('linkAnalyzerShell')?.classList.add('hidden');
+  $('paidCompetitorShell')?.classList.add('hidden');
+  placeLinksView('linksAuditSlot');
+
   if (!state.currentCrawl || state.showWelcome) {
     $('welcomePanel').classList.remove('hidden');
     $('crawlSubnav').classList.add('hidden');
     $('pagesFilterBar').classList.add('hidden');
     ['viewPages', 'viewAudit', 'viewHeadings', 'viewLinks', 'viewRedirects', 'viewScripts'].forEach((id) => $(id).classList.add('hidden'));
     document.querySelectorAll('#mainTabs .tab-btn').forEach((btn) => btn.classList.remove('active'));
-    updateProgressBanner();
     renderRecentCrawlsOnWelcome();
     return;
   }
 
   $('welcomePanel').classList.add('hidden');
   $('crawlSubnav').classList.remove('hidden');
-  updateProgressBanner();
 
   $('pagesFilterBar').classList.toggle('hidden', state.activeTab !== 'pages');
 
@@ -2568,6 +3270,45 @@ function renderAll() {
     renderRedirectsTab();
   } else if (state.activeTab === 'scripts') {
     renderScriptsTab();
+  }
+}
+
+function downloadDisavowStub() {
+  const body = `# Disavow file created by Site Check Ultra
+# https://support.google.com/webmasters/answer/2648487
+# Add one entry per line:
+#   domain:example.com
+#   https://spam.example.com/bad-page
+#
+# No domains selected yet — import backlinks first, then mark for disavow.
+`;
+  const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'disavow.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function navigateAppMode(mode) {
+  if (mode === 'links') {
+    navigate(`/links/${state.linkAnalyzerView || 'outbound'}`);
+    return;
+  }
+  if (mode === 'paid') {
+    navigate('/paid');
+    return;
+  }
+  // Site Audit
+  if (state.currentCrawl && !state.showWelcome) {
+    const tab = state.activeTab;
+    if (tab === 'audit') navigate(`/crawl/${state.currentCrawl.id}/audit`);
+    else if (tab === 'links') navigate(`/crawl/${state.currentCrawl.id}/links`);
+    else if (tab === 'redirects') navigate(`/crawl/${state.currentCrawl.id}/redirects`);
+    else navigate(`/crawl/${state.currentCrawl.id}`);
+  } else {
+    navigate('/');
   }
 }
 
@@ -2675,6 +3416,10 @@ function getColumnSearchText(colId, p) {
     case 'tracking': return (p.tracking?.detected || []).map((t) => `${t.badge} ${t.name} ${(t.matchedPatterns || []).join(' ')}`).join(' ');
     case 'links': return `${p.linkCount || 0} ${p.brokenLinksCount > 0 ? `defekt fehler ${p.brokenLinksCount}` : ''}`;
     case 'missing_alt': return `${p.imagesMissingAltCount || 0}/${p.imageCount || 0}`;
+    case 'images_sizes': {
+      const list = Array.isArray(p.images) ? p.images : [];
+      return `${p.imagesHeavyCount || 0} heavy ${p.imagesKbTotal || 0}kb ${list.map((i) => `${i.url || ''} ${i.kb ?? '?'}kb`).join(' ')}`;
+    }
     case 'words': return `${p.wordCount || 0}`;
     case 'response_time': return `${p.responseTimeMs || 0} ms`;
     case 'note': return p.note || '';
@@ -4030,6 +4775,25 @@ function renderDrawerBody() {
       </div>
 
       ${(() => {
+        const list = Array.isArray(page.images) ? page.images : [];
+        const heavy = Number(page.imagesHeavyCount) || list.filter((i) => i.heavy).length;
+        return `<div class="detail-section" data-drawer-focus="images-sizes">
+          <h3>${escapeHtml(t('drawer.imagesSizesTitle'))} (${list.length}${heavy ? ` · ${heavy} ≥100 KB` : ''})</h3>
+          <p class="muted small" style="margin:0 0 10px">${escapeHtml(t('drawer.imagesSizesHint'))}</p>
+          ${list.length ? `
+            <div class="img-sizes-detail">
+              ${list.map((img) => `
+                <div class="img-size-row ${img.heavy ? 'is-heavy' : ''}">
+                  <span class="pill ${img.heavy ? 'pill-amber' : 'pill-green'} tabular">${img.kb == null ? '?' : `${Number(img.kb).toLocaleString('de-DE')} KB`}</span>
+                  <a class="small mono-src" href="${escapeHtml(img.url || '#')}" target="_blank" rel="noopener" title="${escapeHtml(img.url || '')}">${escapeHtml(imageFileLabel(img.url))}</a>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="issue-callout">${escapeHtml(t('col.imagesSizesEmpty'))}</div>`}
+        </div>`;
+      })()}
+
+      ${(() => {
         const ps = page.pageSpeed;
         if (!ps || ps.measured === false) {
           return `<div class="detail-section" data-drawer-focus="images-weight">
@@ -4294,8 +5058,63 @@ function bindEvents() {
   // Brand Logo -> navigate to Start / Welcome screen ("URL eingeben – alle Seiten & H-Struktur in einer Tabelle")
   $('btnBrandHome').addEventListener('click', () => {
     closeDrawer();
+    state.appMode = 'audit';
     navigate('/');
     setTimeout(() => $('quickUrlInput')?.focus(), 40);
+  });
+
+  // Top-level product modes
+  $('appModeBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mode-btn');
+    if (!btn?.dataset.mode) return;
+    navigateAppMode(btn.dataset.mode);
+  });
+
+  $('linkAnalyzerSubnav')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mode-sub-btn');
+    if (!btn?.dataset.linkView) return;
+    navigate(`/links/${btn.dataset.linkView}`);
+  });
+
+  $('paidCompetitorSubnav')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mode-sub-btn');
+    if (!btn?.dataset.paidView) return;
+    navigate(`/paid/${btn.dataset.paidView}`);
+  });
+
+  $('btnLinksGoAudit')?.addEventListener('click', () => navigateAppMode('audit'));
+  $('btnDownloadDisavowStub')?.addEventListener('click', downloadDisavowStub);
+  $('btnPaidAnalyze')?.addEventListener('click', () => {
+    runPaidAnalyze();
+  });
+  $('paidCompetitorChips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-domain]');
+    if (!btn) return;
+    const domain = btn.getAttribute('data-remove-domain');
+    state.paidCompetitors = state.paidCompetitors.filter((d) => d !== domain);
+    renderPaidCompetitorChips();
+  });
+  $('paidDomainInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addPaidCompetitorChip(e.target.value);
+      e.target.value = '';
+    } else if (e.key === 'Backspace' && !e.target.value && state.paidCompetitors.length) {
+      state.paidCompetitors.pop();
+      renderPaidCompetitorChips();
+    }
+  });
+  $('paidDomainInput')?.addEventListener('blur', (e) => {
+    if (e.target.value.trim()) {
+      addPaidCompetitorChip(e.target.value);
+      e.target.value = '';
+    }
+  });
+  $('paidOwnDomainInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runPaidAnalyze();
+    }
   });
 
   // Tabs
@@ -4303,6 +5122,7 @@ function bindEvents() {
     const btn = e.target.closest('.tab-btn');
     if (!btn) return;
     const tab = btn.dataset.tab;
+    state.appMode = 'audit';
     if (state.currentCrawl) {
       if (tab === 'pages') navigate(`/crawl/${state.currentCrawl.id}`);
       else if (tab === 'audit') navigate(`/crawl/${state.currentCrawl.id}/audit`);
