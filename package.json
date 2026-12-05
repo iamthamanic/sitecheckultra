@@ -1,6 +1,6 @@
 {
   "name": "sitecheckultra",
-  "version": "2.1.5",
+  "version": "2.1.6",
   "description": "Site Check Ultra – Website Audit Tool (SEO, AEO, Speed, Mobile, WCAG 2.2, H-Baum, Redirects, Schema, Tracking, Link-Check)",
   "type": "module",
   "main": "server.js",
@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "verify": "node --check server.js && node --check lib/crawler.js && node --check lib/store.js && node --check lib/pagespeed.js && node --check lib/session-login.js && node scripts/verify.mjs"
+    "verify": "node --check server.js && node --check lib/crawler.js && node --check lib/store.js && node --check lib/pagespeed.js && node --check lib/image-sizes.js && node --check lib/paid-competitor.js && node --check lib/session-login.js && node scripts/verify.mjs"
   },
   "engines": {
     "node": ">=18.0.0"
