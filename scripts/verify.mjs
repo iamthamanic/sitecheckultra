@@ -7,9 +7,14 @@ import { classifyImageSizes } from '../lib/image-sizes.js';
 import {
   brandKeywordFromDomain,
   computeOverlap,
+  domainsFromAdRecord,
+  extractSuggestKeywords,
+  extractSuggestKeywordsFromCrawl,
+  isBlockedSuggestHost,
   isJunkAdText,
   normalizeDomain,
   normalizeDomainList,
+  rankCompetitorSuggestions,
   scoreAdOverlap
 } from '../lib/paid-competitor.js';
 import { combinePageSpeedScores, pickPageSpeedSamples, summarizeImageBytes } from '../lib/pagespeed.js';
@@ -121,6 +126,36 @@ assert(overlapHits.length >= 1, 'paid computeOverlap hits');
 assert(isJunkAdText('Bibliotheks-ID: 123 Kategorien Dropdown') === true, 'paid junk library chrome');
 assert(isJunkAdText('platzda GmbH Bestätigt') === true, 'paid junk google confirmed');
 assert(isJunkAdText('Wir suchen Fahrer für Verkehrssicherung in Berlin ab sofort') === false, 'paid real ad copy');
+
+assert(isBlockedSuggestHost('facebook.com') === true, 'paid suggest blocks facebook');
+assert(isBlockedSuggestHost('m.facebook.com') === true, 'paid suggest blocks fb subdomain');
+assert(isBlockedSuggestHost('rival-shop.de') === false, 'paid suggest allows normal domain');
+const kw = extractSuggestKeywords(
+  ['Günstige Hörgeräte Berlin Beratung', 'Hörgeräte Anpassung in Berlin und Brandenburg'],
+  { ownDomain: 'meine-hoerakustik.de', max: 4 }
+);
+assert(kw.includes('hörgeräte') || kw.includes('berlin'), 'paid suggest keywords from text');
+assert(!kw.includes('meine'), 'paid suggest drops own brand token');
+const crawlKw = extractSuggestKeywordsFromCrawl(
+  {
+    pages: [
+      { path: '/', title: 'Umzugskartons online kaufen', h1Text: 'Umzugskartons', metaDescription: 'Günstige Umzugskartons Berlin' },
+      { path: '/preise', title: 'Preise Umzugskartons' }
+    ]
+  },
+  'kartonheld.de'
+);
+assert(crawlKw.length >= 1, 'paid suggest crawl keywords');
+assert(domainsFromAdRecord({ landingPage: 'RIVAL.DE', text: 'Besuche https://www.other-rival.com/jetzt' }).includes('rival.de'), 'paid suggest domain from landing');
+assert(domainsFromAdRecord({ text: 'Nur facebook.com Link' }).length === 0, 'paid suggest filters social landing');
+const bag = new Map([
+  ['alpha.de', { count: 3, sources: new Set(['meta', 'tiktok']), sample: 'Alpha' }],
+  ['beta.de', { count: 1, sources: new Set(['meta']), sample: 'Beta' }],
+  ['facebook.com', { count: 9, sources: new Set(['meta']), sample: 'FB' }]
+]);
+const ranked = rankCompetitorSuggestions(bag, 'own.de', 5);
+assert(ranked[0].domain === 'alpha.de', 'paid suggest ranks by score');
+assert(ranked.every((r) => r.domain !== 'facebook.com'), 'paid suggest rank filters blocked');
 
 if (failed) {
   console.error(`\n${failed} assertion(s) failed`);
