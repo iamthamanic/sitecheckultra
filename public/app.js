@@ -155,6 +155,8 @@ const state = {
   paidView: 'google', // google | meta | tiktok
   paidResult: null,
   paidAnalyzing: false,
+  paidSuggesting: false,
+  paidSuggestions: null, // { ownDomain, keywords, suggestions, warnings }
   paidCompetitors: [], // chip list (max 5)
   paidProgress: null, // { domain, channel, done, total, steps: { 'domain|channel': pending|running|done|error }, doneLabel }
   activeTab: 'pages',
@@ -3012,19 +3014,144 @@ function renderPaidCompetitorMode() {
   $('viewPaidMeta')?.classList.toggle('hidden', !showResults || view !== 'meta');
   $('viewPaidTiktok')?.classList.toggle('hidden', !showResults || view !== 'tiktok');
 
+  const busy = !!(state.paidAnalyzing || state.paidSuggesting);
   const btn = $('btnPaidAnalyze');
   if (btn) {
-    btn.disabled = !!state.paidAnalyzing;
+    btn.disabled = busy;
     btn.textContent = state.paidAnalyzing ? t('paid.analyzing') : t('paid.analyze');
+  }
+  const suggestBtn = $('btnPaidSuggest');
+  if (suggestBtn) {
+    suggestBtn.disabled = busy;
+    suggestBtn.textContent = state.paidSuggesting ? t('paid.suggesting') : t('paid.suggest');
   }
 
   renderPaidCompetitorChips();
+  renderPaidSuggestPanel();
   renderPaidProgressUI();
   renderPaidOverlapPanel();
   if (showResults) {
     renderPaidChannelPanel('google', 'paidResultsGoogle');
     renderPaidChannelPanel('meta', 'paidResultsMeta');
     renderPaidChannelPanel('tiktok', 'paidResultsTiktok');
+  }
+}
+
+function renderPaidSuggestPanel() {
+  const panel = $('paidSuggestPanel');
+  const list = $('paidSuggestList');
+  const meta = $('paidSuggestMeta');
+  const applyBtn = $('btnPaidSuggestApply');
+  if (!panel || !list) return;
+
+  const data = state.paidSuggestions;
+  if (!data) {
+    panel.classList.add('hidden');
+    return;
+  }
+
+  panel.classList.remove('hidden');
+  const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+  const keywords = Array.isArray(data.keywords) ? data.keywords : [];
+  if (meta) {
+    meta.textContent = t('paid.suggestMeta', {
+      n: suggestions.length,
+      keywords: keywords.join(', ') || '—'
+    });
+  }
+
+  if (!suggestions.length) {
+    const warn = Array.isArray(data.warnings) && data.warnings[0] ? data.warnings[0] : '';
+    const emptyMsg = data.emptyReason === 'need_own'
+      ? t('paid.suggestNeedOwn')
+      : warn
+        ? t('paid.statusError', { error: warn })
+        : t('paid.suggestEmpty');
+    list.innerHTML = `<div class="paid-suggest-empty">${escapeHtml(emptyMsg)}</div>`;
+    if (applyBtn) applyBtn.disabled = true;
+    return;
+  }
+
+  list.innerHTML = suggestions
+    .map((s, i) => {
+      const checked = i < 3 ? ' checked' : '';
+      const sources = Array.isArray(s.sources) ? s.sources.join(', ') : '';
+      return (
+        `<div class="paid-suggest-item">` +
+        `<label><input type="checkbox" data-suggest-domain="${escapeHtml(s.domain)}"${checked} />` +
+        `<span>${escapeHtml(s.domain)}</span></label>` +
+        `<span class="paid-suggest-meta">${escapeHtml(t('paid.suggestSources', { sources: sources || '—' }))}` +
+        (s.count ? ` · ${escapeHtml(String(s.count))}×` : '') +
+        `</span>` +
+        `<span class="paid-suggest-score">${escapeHtml(String(s.score ?? ''))}</span>` +
+        `</div>`
+      );
+    })
+    .join('');
+  if (applyBtn) applyBtn.disabled = false;
+}
+
+function applyPaidSuggestions() {
+  const list = $('paidSuggestList');
+  if (!list) return;
+  const boxes = [...list.querySelectorAll('input[data-suggest-domain]:checked')];
+  for (const box of boxes) {
+    addPaidCompetitorChip(box.getAttribute('data-suggest-domain') || '');
+  }
+  renderPaidCompetitorMode();
+}
+
+async function runPaidSuggest() {
+  if (state.paidAnalyzing || state.paidSuggesting) return;
+
+  const ownInput = $('paidOwnDomainInput');
+  let ownDomain = normalizePaidDomainClient(ownInput?.value || '');
+  if (!ownDomain && state.currentCrawl?.origin) {
+    try {
+      ownDomain = normalizePaidDomainClient(new URL(state.currentCrawl.origin).hostname);
+      if (ownInput && ownDomain) ownInput.value = ownDomain;
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!ownDomain) {
+    state.paidSuggestions = { suggestions: [], keywords: [], emptyReason: 'need_own' };
+    const panel = $('paidSuggestPanel');
+    const list = $('paidSuggestList');
+    panel?.classList.remove('hidden');
+    if (list) list.innerHTML = `<div class="paid-suggest-empty">${escapeHtml(t('paid.suggestNeedOwn'))}</div>`;
+    ownInput?.focus();
+    return;
+  }
+
+  state.paidSuggesting = true;
+  state.paidSuggestions = null;
+  renderPaidCompetitorMode();
+
+  try {
+    const res = await fetch('/api/paid/suggest-competitors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ownDomain,
+        crawlId: state.currentCrawl?.id || undefined,
+        region: 'DE'
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    state.paidSuggestions = data;
+  } catch (err) {
+    state.paidSuggestions = {
+      suggestions: [],
+      keywords: [],
+      warnings: [err?.message || String(err)]
+    };
+  } finally {
+    state.paidSuggesting = false;
+    renderPaidCompetitorMode();
   }
 }
 
@@ -5086,6 +5213,16 @@ function bindEvents() {
   $('btnDownloadDisavowStub')?.addEventListener('click', downloadDisavowStub);
   $('btnPaidAnalyze')?.addEventListener('click', () => {
     runPaidAnalyze();
+  });
+  $('btnPaidSuggest')?.addEventListener('click', () => {
+    runPaidSuggest();
+  });
+  $('btnPaidSuggestApply')?.addEventListener('click', () => {
+    applyPaidSuggestions();
+  });
+  $('btnPaidSuggestDismiss')?.addEventListener('click', () => {
+    state.paidSuggestions = null;
+    $('paidSuggestPanel')?.classList.add('hidden');
   });
   $('paidCompetitorChips')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-remove-domain]');

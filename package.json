@@ -1,6 +1,6 @@
 {
   "name": "sitecheckultra",
-  "version": "2.1.6",
+  "version": "2.1.7",
   "description": "Site Check Ultra – Website Audit Tool (SEO, AEO, Speed, Mobile, WCAG 2.2, H-Baum, Redirects, Schema, Tracking, Link-Check)",
   "type": "module",
   "main": "server.js",

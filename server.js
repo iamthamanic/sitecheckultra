@@ -14,9 +14,10 @@ import {
   analyzePaidCompetitor,
   computeOverlap,
   normalizeDomain,
-  normalizeDomainList
+  normalizeDomainList,
+  suggestPaidCompetitors
 } from './lib/paid-competitor.js';
-import { deleteCrawl, listCrawls, loadSettings, saveCrawl, saveSettings } from './lib/store.js';
+import { deleteCrawl, listCrawls, loadCrawl, loadSettings, saveCrawl, saveSettings } from './lib/store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -177,6 +178,72 @@ app.post('/api/paid/overlap', (req, res) => {
   } catch (err) {
     console.error('[paid] overlap failed:', err?.message || err);
     res.status(500).json({ error: err?.message || 'Overlap fehlgeschlagen.' });
+  }
+});
+
+/**
+ * POST /api/paid/suggest-competitors
+ * Body: { ownDomain, crawlId?, keywords?, region?, channels?, max? }
+ * Response: { ownDomain, keywords, region, fetchedAt, suggestions, steps, warnings }
+ * suggestions[]: { domain, score, count, sources, reason }
+ */
+app.post('/api/paid/suggest-competitors', async (req, res) => {
+  const ownDomain = normalizeDomain(req.body?.ownDomain || '');
+  if (!ownDomain) {
+    return res.status(400).json({ error: 'ownDomain erforderlich (z.B. meine-firma.de).' });
+  }
+
+  const rawChannels = Array.isArray(req.body?.channels) ? req.body.channels : undefined;
+  const region = typeof req.body?.region === 'string' ? req.body.region : 'DE';
+  const keywords = Array.isArray(req.body?.keywords)
+    ? req.body.keywords.map((k) => String(k || '').trim()).filter(Boolean).slice(0, 8)
+    : undefined;
+  const max = Number(req.body?.max);
+  const crawlId = typeof req.body?.crawlId === 'string' ? req.body.crawlId.trim() : '';
+
+  if (paidAnalyzeBusy) {
+    return res.status(429).json({ error: 'Paid-Analyse läuft bereits. Bitte kurz warten.' });
+  }
+
+  paidAnalyzeBusy = true;
+  const started = Date.now();
+  try {
+    let crawl = null;
+    if (crawlId) {
+      crawl = await loadCrawl(crawlId);
+      if (!crawl) {
+        return res.status(404).json({ error: 'Crawl nicht gefunden.' });
+      }
+    }
+    console.log(
+      `[paid] suggest start own=${ownDomain} crawl=${crawlId || '-'} keywords=${(keywords || []).join(',') || 'auto'}`
+    );
+    const result = await suggestPaidCompetitors({
+      ownDomain,
+      crawl,
+      keywords,
+      region,
+      channels: rawChannels,
+      max: Number.isFinite(max) && max > 0 ? Math.min(12, max) : undefined
+    });
+    console.log(
+      `[paid] suggest done in ${Date.now() - started}ms hits=${result.suggestions?.length || 0} kw=${(result.keywords || []).join(',')}`
+    );
+    res.json(result);
+  } catch (err) {
+    const code = err?.code || '';
+    console.error('[paid] suggest failed:', err?.message || err);
+    if (code === 'chrome_unavailable') {
+      return res.status(503).json({
+        error: 'Kein lokaler Chrome/Chromium gefunden. Bitte Chrome installieren oder CHROME_PATH setzen.'
+      });
+    }
+    if (code === 'invalid_domain') {
+      return res.status(400).json({ error: 'Ungültige Domain.' });
+    }
+    res.status(500).json({ error: err?.message || 'Competitor-Vorschläge fehlgeschlagen.' });
+  } finally {
+    paidAnalyzeBusy = false;
   }
 });
 

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=dark-tech-37" />
+    <link rel="stylesheet" href="/styles.css?v=dark-tech-38" />
 </head>
 <body>
   <div id="app">
@@ -677,10 +677,23 @@
               </div>
             </label>
             <div class="paid-form-actions">
+              <button type="button" class="btn btn-outline btn-xs" id="btnPaidSuggest" data-i18n="paid.suggest" data-i18n-title="paid.suggestTitle" title="Konkurrenten aus Ad Libraries vorschlagen">Vorschläge</button>
               <button type="button" class="btn btn-primary btn-xs" id="btnPaidAnalyze" data-i18n="paid.analyze">Analysieren</button>
             </div>
           </div>
           <p class="muted small" style="margin-top:8px" data-i18n="paid.disclaimer">Ein Lauf prüft Google, Meta und TikTok. Creatives als Preview in der App (keine iframes — Libraries blocken Embedding). Ausgaben nur wenn öffentlich ausgewiesen.</p>
+          <div id="paidSuggestPanel" class="paid-suggest-panel hidden" aria-live="polite">
+            <div class="paid-suggest-head">
+              <strong data-i18n="paid.suggestTitle">Konkurrenz-Vorschläge</strong>
+              <span class="muted small" id="paidSuggestMeta"></span>
+            </div>
+            <p class="muted small" id="paidSuggestHint" data-i18n="paid.suggestHint">Aus Crawl-Themen + Meta/TikTok Ad Libraries (ohne Suchmaschinen-API). Bitte auswählen und übernehmen.</p>
+            <div id="paidSuggestList" class="paid-suggest-list"></div>
+            <div class="paid-suggest-actions">
+              <button type="button" class="btn btn-primary btn-xs" id="btnPaidSuggestApply" data-i18n="paid.suggestApply" disabled>Auswahl übernehmen</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnPaidSuggestDismiss" data-i18n="paid.suggestDismiss">Schließen</button>
+            </div>
+          </div>
           <div class="paid-progress hidden" id="paidAnalyzeStatus" aria-live="polite" aria-busy="false">
             <div class="paid-progress-meta">
               <strong id="paidProgressLabel"></strong>
@@ -946,6 +959,6 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast"></div>
 
-    <script type="module" src="/app.js?v=dark-tech-37"></script>
+    <script type="module" src="/app.js?v=dark-tech-38"></script>
 </body>
 </html>
